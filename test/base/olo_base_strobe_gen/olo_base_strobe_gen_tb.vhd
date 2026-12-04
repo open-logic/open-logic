@@ -39,6 +39,9 @@ architecture sim of olo_base_strobe_gen_tb is
     constant FreqClkHz_c    : real := 100.0e6;
     constant FreqStrobeHz_c : real := fromString(FreqStrobeHz_g);
 
+    -- Large ratio (4e8, above 2**28 but below the documented limit of 2'147'483'000)
+    constant LargeRatioFreqStrobeHz_c : real := 0.25;
+
     -----------------------------------------------------------------------------------------------
     -- TB Defnitions
     -----------------------------------------------------------------------------------------------
@@ -53,6 +56,8 @@ architecture sim of olo_base_strobe_gen_tb is
     signal In_Sync   : std_logic := '0';
     signal Out_Valid : std_logic := '0';
     signal Out_Ready : std_logic := '1';
+
+    signal LargeRatio_Valid : std_logic := '0';
 
 begin
 
@@ -162,6 +167,24 @@ begin
 
             end if;
 
+            -- Large Ratio
+            if run("LargeRatio") then
+                -- Strobe is generated immediately on In_Sync
+                wait until rising_edge(Clk);
+                In_Sync <= '1';
+                wait until rising_edge(Clk);
+                In_Sync <= '0';
+                wait until rising_edge(Clk);
+                check_equal(LargeRatio_Valid, '1', "assertion");
+
+                -- No further strobe for a long time (period is 4 s)
+                for i in 0 to 999 loop
+                    wait until rising_edge(Clk);
+                    check_equal(LargeRatio_Valid, '0', "deassertion");
+                end loop;
+
+            end if;
+
             wait for 1 us;
 
         end loop;
@@ -190,6 +213,19 @@ begin
             In_Sync     => In_Sync,
             Out_Valid   => Out_Valid,
             Out_Ready   => Out_Ready
+        );
+
+    -- Additional DUT with a large clock to strobe ratio (only checked in the LargeRatio test)
+    i_dut_large_ratio : entity olo.olo_base_strobe_gen
+        generic map (
+            FreqClkHz_g      => FreqClkHz_c,
+            FreqStrobeHz_g   => LargeRatioFreqStrobeHz_c
+        )
+        port map (
+            Clk         => Clk,
+            Rst         => Rst,
+            In_Sync     => In_Sync,
+            Out_Valid   => LargeRatio_Valid
         );
 
 end architecture;
