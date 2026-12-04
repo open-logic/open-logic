@@ -202,10 +202,12 @@ package body olo_base_pkg_math is
     -- *** Log2Ceil integer ***
     function log2ceil (arg : in natural) return natural is
     begin
-        if arg = 0 then
+        -- Special cases: log2ceil(0) = log2ceil(1) = 0
+        if arg <= 1 then
             return 0;
         end if;
-        return log2(arg * 2 - 1);
+        -- Avoid arg*2 which overflows for arg > 2**30
+        return log2(arg - 1) + 1;
     end function;
 
     -- *** Log2Ceil real ***

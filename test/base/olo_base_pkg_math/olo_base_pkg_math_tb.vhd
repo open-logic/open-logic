@@ -67,6 +67,13 @@ begin
                 -- special case, returns zero to avoid errors when calculating bits for zero-lenth arrays
                 check_equal(log2ceil(0), 0, "log2ceil(1) wrong");
 
+            elsif run("log2ceil-int-large") then
+                -- Arguments above 2**30 must not overflow
+                check_equal(log2ceil(2**30), 30, "log2ceil(2**30) wrong");
+                check_equal(log2ceil(2**30+1), 31, "log2ceil(2**30+1) wrong");
+                check_equal(log2ceil(1500000001), 31, "log2ceil(1500000001) wrong");
+                check_equal(log2ceil(integer'high), 31, "log2ceil(integer'high) wrong");
+
             elsif run("log2ceil-real") then
                 check_equal(log2ceil(8.0), 3, "log2ceil(8.0) wrong");
                 check_equal(log2ceil(5.0), 3, "log2ceil(5.0) wrong");
