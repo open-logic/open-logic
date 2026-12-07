@@ -274,6 +274,30 @@ begin
                 check_equal(Rb_Wr, '0', "Rb_Wr not de-asserted");
             end if;
 
+            -- Address Masking for reads (same as for writes)
+            if run("AddressMaskingRead") then
+                Rb_RdData <= (others => '0');
+                expect_single_read(net, AxiMaster_c, X"8F", X"CD");
+                -- Check read on RB side
+                wait until rising_edge(Clk) and Rb_Rd = '1';
+
+                -- Select width
+                case AxiDataWidth_g is
+                    when 8 => check_equal(Rb_Addr, 16#8F#, "Rb_Addr wrong 8");
+                    when 16 => check_equal(Rb_Addr, 16#8E#, "Rb_Addr wrong 16");
+                    when 32 => check_equal(Rb_Addr, 16#8C#, "Rb_Addr wrong 32");
+                    when 64 => check_equal(Rb_Addr, 16#88#, "Rb_Addr wrong 64");
+                    when 128 => check_equal(Rb_Addr, 16#80#, "Rb_Addr wrong 128");
+                    when others => check(false, "Illegal AxiDataWidth_g (must be btween 8 and 128)");
+                end case;
+
+                Rb_RdData  <= toUslv(16#CD#, AxiDataWidth_g);
+                Rb_RdValid <= '1';
+                wait until rising_edge(Clk);
+                Rb_RdValid <= '0';
+                Rb_RdData  <= (others => '0');
+            end if;
+
             -- Wait for idle
             wait_until_idle(net, as_sync(AxiMaster_c));
             wait for 1 us;
