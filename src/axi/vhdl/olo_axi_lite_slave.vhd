@@ -184,9 +184,8 @@ begin
                     v.RValid := '1';
                     v.RResp  := AxiResp_Okay_c;
                     v.State  := RdResp;
-                end if;
-                -- Timeout handling
-                if v.ToCnt = 0 then
+                -- Timeout handling (only if no read data arrived, data in the last cycle is valid)
+                elsif v.ToCnt = 0 then
                     v.RValid := '1';
                     v.RResp  := AxiResp_SlvErr_c;
                     v.State  := RdResp;

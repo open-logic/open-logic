@@ -67,6 +67,7 @@ architecture sim of olo_axi_lite_slave_tb is
     -----------------------------------------------------------------------------------------------
     -- Constants
     -----------------------------------------------------------------------------------------------
+    constant ReadTimeoutClks_c : positive := 100;
 
     -----------------------------------------------------------------------------------------------
     -- TB Defnitions
@@ -203,6 +204,25 @@ begin
                 expect_r(net, AxiMaster_c, X"0", resp => AxiResp_SlvErr_c, ignore_data => true);
             end if;
 
+            -- Read data in the last clock cycle before the timeout must be accepted
+            if run("ReadValidAtTimeoutLimit") then
+                Rb_RdData <= (others => '0');
+                expect_single_read(net, AxiMaster_c, X"C0", X"5A");
+                wait until rising_edge(Clk) and Rb_Rd = '1';
+
+                -- Assert Rb_RdValid ReadTimeoutClks_c-1 cycles after Rb_Rd (last cycle within timeout).
+                -- The wait above returns at the end of the Rb_Rd cycle, hence ReadTimeoutClks_c-2 more cycles.
+                for i in 1 to ReadTimeoutClks_c-2 loop
+                    wait until rising_edge(Clk);
+                end loop;
+
+                Rb_RdData  <= toUslv(16#5A#, AxiDataWidth_g);
+                Rb_RdValid <= '1';
+                wait until rising_edge(Clk);
+                Rb_RdValid <= '0';
+                Rb_RdData  <= (others => '0');
+            end if;
+
             -- Write Timing
             if run("WriteTiming") then
                 push_single_write(net, AxiMaster_c, to_unsigned(32, AddrWidth_c), X"D0", b_ready_delay => 100 ns);
@@ -295,7 +315,8 @@ begin
     i_dut : entity olo.olo_axi_lite_slave
         generic map (
             AxiAddrWidth_g      => AxiAddrWidth_g,
-            AxiDataWidth_g      => AxiDataWidth_g
+            AxiDataWidth_g      => AxiDataWidth_g,
+            ReadTimeoutClks_g   => ReadTimeoutClks_c
         )
         port map (
             -- System
