@@ -37,12 +37,14 @@ begin
     test_runner_watchdog(runner, 1 ms);
 
     p_control : process is
-        variable IntArr_v       : IntegerArray_t(0 to 2);
-        variable RealArr_v      : RealArray_t(0 to 2);
-        variable BoolArr_v      : BoolArray_t(0 to 2);
-        variable Stdlv_v        : std_logic_vector(0 to 2);
-        variable StlvArr_v      : StlvArray_t(0 to 2)(3 downto 0);
-        variable StrlvArrFlat_v : std_logic_vector(11 downto 0);
+        variable IntArr_v        : IntegerArray_t(0 to 2);
+        variable RealArr_v       : RealArray_t(0 to 2);
+        variable BoolArr_v       : BoolArray_t(0 to 2);
+        variable Stdlv_v         : std_logic_vector(0 to 2);
+        variable StlvArr_v       : StlvArray_t(0 to 2)(3 downto 0);
+        variable StrlvArrFlat_v  : std_logic_vector(11 downto 0);
+        variable StlvArr2_v      : StlvArray_t(0 to 1)(3 downto 0);
+        variable StrlvArrFlat2_v : std_logic_vector(7 downto 0);
     begin
         test_runner_setup(runner, runner_cfg);
 
@@ -92,6 +94,22 @@ begin
                 check_equal(StlvArr_v(2), 2#0000#, "unflattenStlvArray->2");
                 check_equal(StlvArr_v(1), 2#1111#, "unflattenStlvArray->1");
                 check_equal(StlvArr_v(0), 2#0101#, "unflattenStlvArray->0");
+
+            -- Arrays/vectors not starting at index 0 (e.g. slices)
+            elsif run("flattenStlvArray-Slice") then
+                StlvArr_v := (0 => ("0000"),
+                              1 => ("1111"),
+                              2 => ("1010"));
+
+                StrlvArrFlat2_v := flattenStlvArray(StlvArr_v(1 to 2));
+                check_equal(StrlvArrFlat2_v(3 downto 0), 2#1111#, "flattenStlvArray-Slice->0");
+                check_equal(StrlvArrFlat2_v(7 downto 4), 2#1010#, "flattenStlvArray-Slice->1");
+
+            elsif run("unflattenStlvArray-Slice") then
+                StrlvArrFlat_v := "000011110101";
+                StlvArr2_v     := unflattenStlvArray(StrlvArrFlat_v(11 downto 4), 4);
+                check_equal(StlvArr2_v(1), 2#0000#, "unflattenStlvArray-Slice->1");
+                check_equal(StlvArr2_v(0), 2#1111#, "unflattenStlvArray-Slice->0");
             end if;
 
         end loop;
