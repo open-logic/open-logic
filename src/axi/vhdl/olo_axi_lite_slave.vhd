@@ -172,7 +172,7 @@ begin
             -- Read
             when RdCmd =>
                 -- Forward read command
-                v.Addr  := S_AxiLite_ArAddr;
+                v.Addr  := S_AxiLite_ArAddr(S_AxiLite_ArAddr'high downto UnusedBits_c) & zerosVector(UnusedBits_c);
                 v.Rd    := '1';
                 v.State := RdData;
                 v.ToCnt := ReadTimeoutClks_g-1;
