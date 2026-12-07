@@ -266,6 +266,12 @@ begin
                              4,
                              2);
                 check_equal(maxArray(IntArr_v), 4, "maxArray(IntArr_v)");
+                -- All negative
+                IntArr_v := (-5,
+                             -2,
+                             -9,
+                             -7);
+                check_equal(maxArray(IntArr_v), -2, "maxArray(IntArr_v) all negative");
 
             elsif run("maxArray-real") then
                 RealArr4_v := (0.1,
@@ -273,6 +279,12 @@ begin
                                1.4,
                                0.2);
                 check_equal(maxArray(RealArr4_v), 1.4, "maxArray(RealArr4_v)");
+                -- All negative
+                RealArr4_v := (-0.5,
+                               -0.25,
+                               -0.75,
+                               -1.0);
+                check_equal(maxArray(RealArr4_v), -0.25, "maxArray(RealArr4_v) all negative");
 
             elsif run("minArray-int") then
                 IntArr_v := (1,
@@ -280,6 +292,12 @@ begin
                              4,
                              2);
                 check_equal(minArray(IntArr_v), -3, "minArray(IntArr_v)");
+                -- All positive
+                IntArr_v := (3,
+                             7,
+                             5,
+                             4);
+                check_equal(minArray(IntArr_v), 3, "minArray(IntArr_v) all positive");
 
             elsif run("minArray-real") then
                 RealArr4_v := (0.1,
@@ -287,6 +305,12 @@ begin
                                1.4,
                                0.2);
                 check_equal(minArray(RealArr4_v), -0.3, "minArray(RealArr4_v)");
+                -- All positive
+                RealArr4_v := (1.5,
+                               0.25,
+                               2.0,
+                               0.5);
+                check_equal(minArray(RealArr4_v), 0.25, "minArray(RealArr4_v) all positive");
 
             end if;
         end loop;

@@ -635,6 +635,13 @@ package body olo_base_pkg_math is
     function maxArray (a : in IntegerArray_t) return integer is
         variable Max_v : integer := 0;
     begin
+        -- Empty array returns zero (unchanged behavior)
+        if a'length = 0 then
+            return 0;
+        end if;
+
+        -- Start from the first element, not from zero (otherwise wrong for same-sign arrays)
+        Max_v := a(a'low);
 
         -- Loop through all elements
         for idx in a'low to a'high loop
@@ -650,6 +657,13 @@ package body olo_base_pkg_math is
     function maxArray (a : in RealArray_t) return real is
         variable Max_v : real := 0.0;
     begin
+        -- Empty array returns zero (unchanged behavior)
+        if a'length = 0 then
+            return 0.0;
+        end if;
+
+        -- Start from the first element, not from zero (otherwise wrong for same-sign arrays)
+        Max_v := a(a'low);
 
         -- Loop through all elements
         for idx in a'low to a'high loop
@@ -665,6 +679,13 @@ package body olo_base_pkg_math is
     function minArray (a : in IntegerArray_t) return integer is
         variable Min_v : integer := 0;
     begin
+        -- Empty array returns zero (unchanged behavior)
+        if a'length = 0 then
+            return 0;
+        end if;
+
+        -- Start from the first element, not from zero (otherwise wrong for same-sign arrays)
+        Min_v := a(a'low);
 
         -- Loop through all elements
         for idx in a'low to a'high loop
@@ -680,6 +701,13 @@ package body olo_base_pkg_math is
     function minArray (a : in RealArray_t) return real is
         variable Min_v : real := 0.0;
     begin
+        -- Empty array returns zero (unchanged behavior)
+        if a'length = 0 then
+            return 0.0;
+        end if;
+
+        -- Start from the first element, not from zero (otherwise wrong for same-sign arrays)
+        Min_v := a(a'low);
 
         -- Loop through all elements
         for idx in a'low to a'high loop
