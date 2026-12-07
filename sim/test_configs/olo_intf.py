@@ -103,6 +103,7 @@ def add_configs(olo_tb):
     for CPHA in [0, 1]:
         for CPOL in [0, 1]:
             named_config(tb, {'SpiCpha_g': CPHA, 'SpiCpol_g': CPOL})
+    named_config(tb, {'CsHighTimeNs_g': 0})
     #fixed size TB
     spi_master_fixsize_tb = 'olo_intf_spi_master_fixsize_tb'
     tb = olo_tb.test_bench(spi_master_fixsize_tb)
