@@ -73,7 +73,7 @@ begin
         severity failure;
 
     -- Ratio between FreqClkHz_g and FreqStrobeHz_g must be <= 2'147'483'000
-    assert (FreqClkHz_g / FreqStrobeHz_g <= 214748000.0)
+    assert (FreqClkHz_g / FreqStrobeHz_g <= 2147483000.0)
         report errorMessage(EntityName_c, "FreqClkHz_g / FreqStrobeHz_g must be <= 2'147'483'000")
         severity failure;
 
