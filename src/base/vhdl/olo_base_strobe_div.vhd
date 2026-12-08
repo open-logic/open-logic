@@ -59,17 +59,19 @@ architecture rtl of olo_base_strobe_div is
 begin
 
     p_comb : process (all) is
-        variable OutValid_v : std_logic;
-        variable v          : TwoProcess_r;
+        variable OutValid_v  : std_logic;
+        variable NewStrobe_v : std_logic;
+        variable v           : TwoProcess_r;
     begin
         -- *** hold variables stable ***
         v := r;
 
         -- Ratio Counter
+        NewStrobe_v := '0';
         if In_Valid = '1' then
             if r.Count >= unsigned(In_Ratio) or MaxRatio_g = 1 then
-                v.Count    := 0;
-                v.OutValid := '1';
+                v.Count     := 0;
+                NewStrobe_v := '1';
             else
                 v.Count := r.Count + 1;
             end if;
@@ -77,14 +79,20 @@ begin
 
         -- Latency Handling
         if Latency_g = 0 then
-            OutValid_v := v.OutValid;
+            OutValid_v := r.OutValid or NewStrobe_v;
         else
             OutValid_v := r.OutValid;
         end if;
 
-        -- Generate output Latency 1
+        -- Clear output on handshake, then apply a new strobe. A new strobe must not be cleared by the
+        -- .. handshake of the previous one (Latency_g=1 with strobes in consecutive cycles).
         if OutValid_v = '1' and Out_Ready = '1' then
             v.OutValid := '0';
+        else
+            v.OutValid := OutValid_v;
+        end if;
+        if Latency_g /= 0 and NewStrobe_v = '1' then
+            v.OutValid := '1';
         end if;
 
         -- Outputs
