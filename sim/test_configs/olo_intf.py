@@ -57,6 +57,15 @@ def add_configs(olo_tb):
     for FreqClk, FreqTest in freqs:
         named_config(tb, {'ClkFrequency_g': FreqClk, 'MaxClkTestFrequency_g': FreqTest})
 
+    ### olo_intf_spi_slave (narrow transactions) ###
+    spi_slave_narrow_tb = 'olo_intf_spi_slave_narrow_tb'
+    tb = olo_tb.test_bench(spi_slave_narrow_tb)
+    for CPHA in [0, 1]:
+        for CPOL in [0, 1]:
+            for LsbFirst in [True, False]:
+                named_config(tb, {'TransWidth_g': 2, 'SpiCpha_g': CPHA, 'SpiCpol_g': CPOL,
+                                  'LsbFirst_g': LsbFirst})
+
     ### olo_intf_spi_slave ###
     spi_slave_tb = 'olo_intf_spi_slave_tb'
     tb = olo_tb.test_bench(spi_slave_tb)
