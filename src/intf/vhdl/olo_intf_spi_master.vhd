@@ -78,7 +78,8 @@ architecture rtl of olo_intf_spi_master is
     constant EntityName_c     : string  := "olo_intf_spi_master";
     constant ClkDiv_c         : natural := integer(round(ClkFreq_g/SclkFreq_g));
     constant ClkDivThres_c    : natural := ClkDiv_c / 2 - 1;
-    constant CsHighCycles_c   : natural := integer(ceil(ClkFreq_g*CsHighTime_g));
+    -- At least one cycle is required for the CsHigh_s state (also for CsHighTime_g = 0.0)
+    constant CsHighCycles_c   : natural := max(integer(ceil(ClkFreq_g*CsHighTime_g)), 1);
     constant SclkFreqResult_c : real    := ClkFreq_g/(2.0*real(ClkDivThres_c+1));
 
     -- *** Two Process Method ***
