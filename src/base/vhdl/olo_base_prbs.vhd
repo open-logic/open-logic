@@ -109,7 +109,7 @@ begin
     assert Seed_g'length = Polynomial_g'length
         report errorMessage(EntityName_c, "Seed_g width must match Polynomial_g width")
         severity error;
-    assert fromUslv(Seed_g) /= 0
+    assert unsigned(Seed_g) /= 0
         report errorMessage(EntityName_c, "Seed_g MUST NOT be zero")
         severity error;
     assert BitsPerSymbol_g >= 1
