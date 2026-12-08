@@ -65,6 +65,9 @@ def add_configs(olo_tb):
             named_config(tb, {'Width_g': 32, 'UseByteEnable_g' : Be})
         # Check no-init
         named_config(tb, {'InitFormat_g': 'NONE'})
+        # Check InitFormat_g is case insensitive
+        named_config(tb, {'InitFormat_g': 'none'})
+        named_config(tb, {'InitFormat_g': 'hex', 'Width_g': 16})
         # Check non byte-width
         named_config(tb, {'InitFormat_g': 'HEX', 'Width_g': 7})
         # Check init, byte-enables play a role internally
