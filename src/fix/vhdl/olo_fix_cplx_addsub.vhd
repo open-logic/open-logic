@@ -73,12 +73,27 @@ architecture rtl of olo_fix_cplx_addsub is
 
     constant EntityName_c : string := "olo_fix_cplx_addsub";
 
+    constant IsAdd_c : boolean := compareNoCase(Operation_g, "Add");
+
+    -- Formats (same as inside olo_fix_add / olo_fix_sub / olo_fix_resize)
+    constant AFmt_c      : FixFormat_t   := cl_fix_format_from_string(AFmt_g);
+    constant BFmt_c      : FixFormat_t   := cl_fix_format_from_string(BFmt_g);
+    constant ResultFmt_c : FixFormat_t   := cl_fix_format_from_string(ResultFmt_g);
+    constant Round_c     : FixRound_t    := cl_fix_round_from_string(Round_g);
+    constant Saturate_c  : FixSaturate_t := cl_fix_saturate_from_string(Saturate_g);
+    constant OpFmt_c     : FixFormat_t   := choose(IsAdd_c, cl_fix_add_fmt(AFmt_c, BFmt_c),
+                                                            cl_fix_sub_fmt(AFmt_c, BFmt_c));
+    constant RoundFmt_c  : FixFormat_t   := cl_fix_round_fmt(OpFmt_c, ResultFmt_c.F, Round_c);
+
+    -- Register presence (same rules as in olo_fix_round / olo_fix_saturate, required for "AUTO")
+    constant RoundLogic_c : boolean := OpFmt_c.F > ResultFmt_c.F;
+    constant SatLogic_c   : boolean := (RoundFmt_c.I > ResultFmt_c.I or RoundFmt_c.S > ResultFmt_c.S) and
+                                       (Saturate_c = Sat_s or Saturate_c = SatWarn_s);
+
     -- Calculate Latency
     constant Latency_c : natural := OpRegs_g +
-                                    choose(compareNoCase(RoundReg_g, "YES"), 1, 0) +
-                                    choose(compareNoCase(SatReg_g, "YES"), 1, 0);
-
-    constant IsAdd_c : boolean := compareNoCase(Operation_g, "Add");
+                                    choose(fixImplementReg(RoundLogic_c, RoundReg_g), 1, 0) +
+                                    choose(fixImplementReg(SatLogic_c, SatReg_g), 1, 0);
 
 begin
 
