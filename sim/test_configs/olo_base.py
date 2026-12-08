@@ -141,6 +141,10 @@ def add_configs(olo_tb):
     RandomStall = True
     for Delay in [0, 1, 2, 3, 8, 30, 32]:
         named_config(tb, {'Delay_g': Delay, 'Resource_g': Resource, 'RandomStall_g': RandomStall})
+    # Smallest allowed BRAM threshold (4)
+    for Delay in [3, 4, 8]:
+        named_config(tb, {'Delay_g': Delay, 'Resource_g': Resource, 'RandomStall_g': RandomStall,
+                          'BramThreshold_g': 4})
     # Test BRAM
     Resource = "BRAM"
     for Delay in [3, 30, 32]:
