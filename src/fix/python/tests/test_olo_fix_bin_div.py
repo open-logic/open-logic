@@ -125,5 +125,29 @@ class TestOloFixBinDiv(unittest.TestCase):
         expected = 2.0
         self.assertEqual(res, expected)
 
+    def test_unsigned_denom(self):
+        # Unsigned denominator in the upper half of its range (remainder must not wrap)
+        self.config['num_fmt'] = FixFormat(0, 2, 10)
+        self.config['denom_fmt'] = FixFormat(0, 3, 4)
+        self.dut = olo_fix_bin_div(**self.config)
+
+        # Execute
+        num = np.array([1.693359375, 3.5, 0.75, 2.0])
+        denom = np.array([7.75, 5.0, 4.25, 7.9375])
+        res = self.dut.process(num, denom)
+        np.testing.assert_allclose(res, num / denom, atol=2.0**-12)
+
+    def test_overflow_saturation_wide_num(self):
+        # Numerator with much more integer bits than the output (quotient far out of range)
+        self.config['num_fmt'] = FixFormat(1, 8, 0)
+        self.config['denom_fmt'] = FixFormat(1, 2, 4)
+        self.config['out_fmt'] = FixFormat(1, 1, 6)
+        self.dut = olo_fix_bin_div(**self.config)
+
+        # Execute
+        fmt = self.config['out_fmt']
+        self.assertEqual(self.dut.process(-97.0, -3.25), cl_fix_max_value(fmt))
+        self.assertEqual(self.dut.process(129.0, -3.375), cl_fix_min_value(fmt))
+
 if __name__ == '__main__':
     unittest.main()

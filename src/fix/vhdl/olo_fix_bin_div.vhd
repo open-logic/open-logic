@@ -75,7 +75,10 @@ architecture rtl of olo_fix_bin_div is
     constant DenomAbsFmt_c  : FixFormat_t := (0, DenomFmt_c.I+DenomFmt_c.S, DenomFmt_c.F);
     constant ResultIntFmt_c : FixFormat_t := (1, OutFmt_c.I+1, OutFmt_c.F+1);
     constant DenomCompFmt_c : FixFormat_t := (0, DenomAbsFmt_c.I+FirstShift_c, DenomAbsFmt_c.F-FirstShift_c);
-    constant NumCompFmt_c   : FixFormat_t := (0, max(DenomCompFmt_c.I, NumAbsFmt_c.I), max(DenomCompFmt_c.F, NumAbsFmt_c.F));
+    -- One additional integer bit is required because the remainder (< DenomComp) is doubled after every iteration
+    constant NumCompFmt_c   : FixFormat_t := (0, max(DenomCompFmt_c.I+1, NumAbsFmt_c.I), max(DenomCompFmt_c.F, NumAbsFmt_c.F));
+    -- Comparison without wrapping (full integer range of NumComp), fractional bits of DenomComp are sufficient
+    constant CompFmt_c      : FixFormat_t := (0, NumCompFmt_c.I, DenomCompFmt_c.F);
     constant Iterations_c   : integer     := OutFmt_c.I+OutFmt_c.F+2;
 
 begin
@@ -117,16 +120,16 @@ begin
 
         -- *** Combinatorial Process ***
         p_comb : process (all) is
-            variable v                : TwoProcess_r;
-            variable NumIn_DenomFmt_v : std_logic_vector(cl_fix_width(DenomCompFmt_c) -1 downto 0);
+            variable v               : TwoProcess_r;
+            variable NumIn_CompFmt_v : std_logic_vector(cl_fix_width(CompFmt_c) -1 downto 0);
         begin
             -- *** Hold variables stable ***
             v := r;
 
             -- *** State Machine ***
-            v.In_Ready       := '0';
-            v.Out_Valid      := '0';
-            NumIn_DenomFmt_v := (others => '0');
+            v.In_Ready      := '0';
+            v.Out_Valid     := '0';
+            NumIn_CompFmt_v := (others => '0');
 
             case r.State is
                 when Idle_s =>
@@ -175,9 +178,9 @@ begin
                     end if;
 
                     -- Calculation
-                    v.ResultInt      := r.ResultInt(r.ResultInt'high-1 downto 0) & '0'; -- shift left
-                    NumIn_DenomFmt_v := cl_fix_resize(r.NumComp, NumCompFmt_c, DenomCompFmt_c, Trunc_s, None_s);
-                    if unsigned(r.DenomComp) <= unsigned(NumIn_DenomFmt_v) then
+                    v.ResultInt     := r.ResultInt(r.ResultInt'high-1 downto 0) & '0'; -- shift left
+                    NumIn_CompFmt_v := cl_fix_resize(r.NumComp, NumCompFmt_c, CompFmt_c, Trunc_s, None_s);
+                    if unsigned(r.DenomComp) <= unsigned(NumIn_CompFmt_v) then
                         v.ResultInt(0) := '1';
                         v.NumComp      := cl_fix_sub(r.NumComp, NumCompFmt_c, r.DenomComp, DenomCompFmt_c, NumCompFmt_c);
                     end if;
@@ -253,7 +256,7 @@ begin
         -- *** Combinatorial Process ***
         p_comb : process (all) is
             variable v                : TwoProcess_r;
-            variable NumIn_DenomFmt_v : std_logic_vector(cl_fix_width(DenomCompFmt_c) -1 downto 0);
+            variable NumIn_CompFmt_v  : std_logic_vector(cl_fix_width(CompFmt_c) -1 downto 0);
             variable NumSign_v        : std_logic;
             variable DenomSign_v      : std_logic;
             variable NextNumComp_v    : std_logic_vector(cl_fix_width(NumCompFmt_c)-1 downto 0);
@@ -295,14 +298,14 @@ begin
 
             -- *** Stages 3-N (Calculation) ***
             -- Default Value to avoid latches
-            NumIn_DenomFmt_v := (others => '0');
+            NumIn_CompFmt_v := (others => '0');
 
             -- Iterations
             for stg in 3 to 2+Iterations_c loop
                 v.ResultInt(stg) := r.ResultInt(stg-1)(r.ResultInt(stg-1)'high-1 downto 0) & '0'; -- shift left
                 NextNumComp_v    := r.NumComp(stg-1);
-                NumIn_DenomFmt_v := cl_fix_resize(r.NumComp(stg-1), NumCompFmt_c, DenomCompFmt_c, Trunc_s, None_s);
-                if unsigned(r.DenomComp(stg-1)) <= unsigned(NumIn_DenomFmt_v) then
+                NumIn_CompFmt_v  := cl_fix_resize(r.NumComp(stg-1), NumCompFmt_c, CompFmt_c, Trunc_s, None_s);
+                if unsigned(r.DenomComp(stg-1)) <= unsigned(NumIn_CompFmt_v) then
                     v.ResultInt(stg)(0) := '1';
                     NextNumComp_v       := cl_fix_sub(r.NumComp(stg-1), NumCompFmt_c, r.DenomComp(stg-1), DenomCompFmt_c, NumCompFmt_c);
                 end if;
