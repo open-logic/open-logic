@@ -30,3 +30,7 @@ This will generate two files in the `./cosim_directory`. Both files are meant to
 
 The files contain the fixed-point format (to check if the format written in python matches the format expected in HDL)
 and the samples stored in hex.
+
+Formats wider than 53 bits (_wide_ formats in _en_cl_fix_) are supported as well. For those, the data can be passed in
+the arbitrary-precision integer representation returned by the _en_cl_fix_ functions, as _WideFix_ object or as real
+values.
