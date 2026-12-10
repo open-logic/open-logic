@@ -34,18 +34,18 @@ library work;
 entity olo_fix_madd is
     generic (
         -- Functionality
-        PreAdd_g      : boolean := false;
-        InBIsCoef_g   : boolean := false;
-        ACascade_g    : boolean := false;
-        PreAddOp_g    : string  := "Add";
-        Operation_g   : string  := "Add";
+        PreAdd_g      : boolean  := false;
+        InBIsCoef_g   : boolean  := false;
+        ACascade_g    : boolean  := false;
+        PreAddOp_g    : string   := "Add";
+        Operation_g   : string   := "Add";
         -- Formats / Round / Saturate
         AFmt_g        : string;
         BFmt_g        : string;
-        CFmt_g        : string  := "(0,0,0)";
+        CFmt_g        : string   := "(0,0,0)";
         AddChainFmt_g : string;
         -- Registers
-        MultRegs_g    : natural := 1
+        MultRegs_g    : positive := 1
     );
     port (
         -- Control Ports
