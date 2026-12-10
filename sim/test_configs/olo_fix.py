@@ -807,6 +807,8 @@ def add_configs(olo_tb):
     #Different single-settings
     named_config(tb, default_generics | {'Channels_g': 4, 'Ratio_g': 3, 'Taps_g': 5, 'MultRegs_g': 2, 'RuntimeCfg_g': False}, pre_config=cosim, short_name='ch4-r3-taps5-regs2')
     named_config(tb, default_generics | {'Ratio_g': 2}, pre_config=cosim, short_name='ratio2')
+    named_config(tb, default_generics | {'Ratio_g': 1}, pre_config=cosim, short_name='ratio1')
+    named_config(tb, default_generics | {'Ratio_g': 1, 'RuntimeCfg_g': False}, pre_config=cosim, short_name='ratio1-fixed')
 
     # Different coef-storage
     named_config(tb, default_generics | {'CoefStorageType_g': 'RAM', 'WriteCoefs_g': True, 'CoefRamReadback_g': True}, pre_config=cosim, short_name='RAM-write')
@@ -849,6 +851,7 @@ def add_configs(olo_tb):
     named_config(tb, default_generics | {'Channels_g': 1, 'Ratio_g': 3, 'Taps_g': 5, 'MultRegs_g': 2, 'RuntimeCfg_g': False}, pre_config=cosim, short_name='ch1-r3-taps5-regs2')
     named_config(tb, default_generics | {'Channels_g': 4}, pre_config=cosim, short_name='ch4')
     named_config(tb, default_generics | {'Ratio_g': 1}, pre_config=cosim, short_name='ratio1')
+    named_config(tb, default_generics | {'Ratio_g': 1, 'RuntimeCfg_g': False}, pre_config=cosim, short_name='ratio1-fixed')
 
     # Different coef-storage
     named_config(tb, default_generics | {'CoefStorageType_g': 'RAM', 'WriteCoefs_g': True, 'CoefRamReadback_g': True}, pre_config=cosim, short_name='RAM-write')
