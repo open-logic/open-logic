@@ -101,7 +101,6 @@ class olo_fix_mov_avg:
 
         # Quantize input
         in_data = cl_fix_from_real(in_data, self._in_fmt)
-        print(in_data)
 
         # moving sum
         data = np.concatenate((self._state[1::], in_data))
