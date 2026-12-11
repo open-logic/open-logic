@@ -41,8 +41,7 @@ architecture sim of olo_base_delay_tb is
     -----------------------------------------------------------------------------------------------
     -- Constants
     -----------------------------------------------------------------------------------------------
-    constant DataWidth_c     : integer := 16;
-    constant BramThreshold_c : integer := BramThreshold_g;
+    constant DataWidth_c : integer := 16;
 
     -----------------------------------------------------------------------------------------------
     -- TB Defnitions
@@ -136,7 +135,7 @@ begin
             Width_g         => DataWidth_c,
             Delay_g         => Delay_g,
             Resource_g      => Resource_g,
-            BramThreshold_g => BramThreshold_c,
+            BramThreshold_g => BramThreshold_g,
             RstState_g      => RstState_g,
             RamBehavior_g   => RamBehavior_g
         )
