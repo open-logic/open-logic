@@ -50,6 +50,9 @@ begin
         constant Fmt018_c  : FixFormat_t := (0, 1, 8);
         constant Fmt1015_c : FixFormat_t := (1, 0, 15);
         constant Fmt015_c  : FixFormat_t := (0, 1, 5);
+        constant Fmt146_c  : FixFormat_t := (1, 4, 6);
+        constant Fmt140_c  : FixFormat_t := (1, 4, 0);
+        constant Fmt132_c  : FixFormat_t := (1, 3, 2);
 
         -- File reading tests
         file File_v : text;
@@ -123,6 +126,9 @@ begin
                 -- Rounding tests
                 check_equal(fixDynShift("000010000", Fmt108_c, -5, -8, 8, Fmt108_c, Trunc_s), 2#000000000#, "fixDynShift rnd1 wrong");
                 check_equal(fixDynShift("000010000", Fmt108_c, -5, -8, 8, Fmt108_c, NonSymPos_s), 2#000000001#, "fixDynShift rnd2 wrong");
+                -- Shift ranges not containing zero (no input bits must be lost)
+                check_equal(fixDynShift("000000001", Fmt108_c, 2, 1, 4, Fmt146_c), 2#00000000001#, "fixDynShift minShift > 0 wrong");
+                check_equal(fixDynShift("01000", Fmt140_c, -1, -4, -1, Fmt132_c), 2#010000#, "fixDynShift maxShift < 0 wrong");
                 -- Sign extension tests
                 check_equal(fixDynShift("100000000", Fmt108_c, -2, -8, 8, Fmt108_c), 2#111000000#, "fixDynShift Sign1 wrong");
                 check_equal(fixDynShift("100000000", Fmt018_c, -2, -8, 0, Fmt018_c), 2#001000000#, "fixDynShift Sign2 wrong");
