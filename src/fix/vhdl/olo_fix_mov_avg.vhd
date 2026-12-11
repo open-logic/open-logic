@@ -79,7 +79,7 @@ architecture rtl of olo_fix_mov_avg is
     constant MovSumFmt_c       : FixFormat_t := (InFmt_c.S, InFmt_c.I + AddBits_c, InFmt_c.F);
     constant GainCorrCoefFmt_c : FixFormat_t := cl_fix_format_from_string(GainCorrCoefFmt_g);
     constant GainCorrDataFmt_c : FixFormat_t := choose(compareNoCase(GainCorrDataFmt_g, "AUTO"),
-                                                       (OutFmt_c.S, InFmt_c.I, OutFmt_c.F + 3),
+                                                       (InFmt_c.S, InFmt_c.I, OutFmt_c.F + 3),
                                                        fixFmtFromStringTolerant(GainCorrDataFmt_g));
     constant ShiftFmt_c        : FixFormat_t := cl_fix_shift_fmt(MovSumFmt_c, -AddBits_c);
 
