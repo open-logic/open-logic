@@ -61,11 +61,14 @@ dropping everything above the binary point (pure wiring, no logic):
 | `(1, I, M)`        | Negative values wrap as well, e.g. -0.25 gives the same result as 0.75              |
 | `(S, I, M)`, _I_ < 0 | Only a **part** of the wave is reachable. The full table is still instantiated - this is the accepted cost of the flexible input format |
 
-_M_ (the number of fractional bits) must be at least 3, so that the two quadrant bits and at least one bit of
-in-quadrant phase are available. To keep the phase quantization below half an LSB of the output, _M_ should be at
-least _N+4_. If _M-2_ is smaller than the number of table index bits, the quarter phase is zero padded at the LSB
-end so that the table can still be addressed - the entity works, but the accuracy is limited by the phase
-resolution instead of by the table.
+_M_ (the number of fractional bits) must be large enough for the in-quadrant phase (_M-2_ bits) to be wider than the
+number of table index bits, i.e. _M_ >= _log2(points)+3_. The minimum depends on _OutFmt_g_:
+
+| _N_ (fractional bits of _OutFmt_g_) | 10 | 11 - 12 | 13 - 14 | 15 - 16 | 17 - 18 | 19 - 20 |
+| ----------------------------------- | -- | ------- | ------- | ------- | ------- | ------- |
+| Minimum _M_                         | 8  | 9       | 10      | 11      | 12      | 13      |
+
+To keep the phase quantization below half an LSB of the output, _M_ should be at least _N+4_.
 
 Note that the full input resolution goes into the multiplier for linear approximation. Hence it is suggested to
 not needlessly extend the input format. In most cases the number of fractional bits in _InFmt_g_ should be in the same
@@ -89,7 +92,7 @@ The overall error stays below **one LSB** of the output over the full rotation, 
 | Name          | Type      | Default          | Description                                                  |
 | :------------ | :-------- | :--------------- | :----------------------------------------------------------- |
 | OutFmt_g      | string    | -                | Output format. Must be `(1, 0, 10..20)` or `(1, 1, 10..20)`. |
-| InFmt_g       | string    | -                | Phase input format (in rotations). Any format with at least three fractional bits. |
+| InFmt_g       | string    | -                | Phase input format (in rotations). Any format with enough fractional bits, see [Input Format](#input-format). |
 | CosOutput_g   | boolean   | false            | If true, _Out_Cos_ is calculated. If false, _Out_Cos_ is driven with zeros and port _B_ of the approximation (second table read port plus second calculation) is omitted. |
 | MemStyle_g    | string    | "auto"           | Resource control for the table. Applied to the ROM attributes _rom_style_, _romstyle_ and _syn_romstyle_.<br>For values refer to _MemStyle_g_ in [olo_fix_coef_storage](./olo_fix_coef_storage.md#generics) |
 | Round_g       | string    | "NonSymPos_s"    | Rounding mode of the output stage                            |

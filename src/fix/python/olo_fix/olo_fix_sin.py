@@ -36,8 +36,9 @@ class olo_fix_sin:
         """
         Constructor of the olo_fix_sin class
 
-        :param in_fmt: Format of the phase input (in rotations). Any format with at least three
-                       fractional bits is allowed.
+        :param in_fmt: Format of the phase input (in rotations). Any format with at least
+                       log2(table points)+3 fractional bits is allowed (8..13 depending on out_fmt,
+                       see HDL documentation).
         :param out_fmt: Format of the sine/cosine output. Must be (1, 0, 10..20) or (1, 1, 10..20).
                         Without integer bit the wave is scaled to 1.0-1LSB, with integer bit it is
                         unscaled (peak at 1.0).
