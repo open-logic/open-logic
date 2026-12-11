@@ -70,8 +70,8 @@ begin
     assert not compareNoCase(Resource_g, "BRAM") or Delay_g >= 3
         report errorMessage(EntityName_c, "Delay_g >= 3 required for Resource_g=BRAM")
         severity error;
-    assert BramThreshold_g > 3
-        report errorMessage(EntityName_c, "BramThreshold_g must be > 3")
+    assert BramThreshold_g >= 4
+        report errorMessage(EntityName_c, "BramThreshold_g must be >= 4")
         severity error;
 
     -- *** SRL ***

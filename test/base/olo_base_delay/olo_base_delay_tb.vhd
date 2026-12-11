@@ -28,10 +28,11 @@ entity olo_base_delay_tb is
     generic (
         runner_cfg      : string;
         Delay_g         : natural;
-        Resource_g      : string  := "AUTO";   -- AUTO, SRL or BRAM     -- Number of delay taps to start using BRAM from (if Resource_g = AUTO)
-        RstState_g      : boolean := True;     -- True = '0' is outputted after reset, '1' after reset the existing state is outputted
-        RamBehavior_g   : string  := "RBW";    -- "RBW" = read-before-write, "WBR" = write-before-read
-        RandomStall_g   : boolean := false
+        Resource_g      : string   := "AUTO";   -- AUTO, SRL or BRAM     -- Number of delay taps to start using BRAM from (if Resource_g = AUTO)
+        RstState_g      : boolean  := True;     -- True = '0' is outputted after reset, '1' after reset the existing state is outputted
+        RamBehavior_g   : string   := "RBW";    -- "RBW" = read-before-write, "WBR" = write-before-read
+        RandomStall_g   : boolean  := false;
+        BramThreshold_g : positive := 16
     );
 end entity;
 
@@ -40,8 +41,7 @@ architecture sim of olo_base_delay_tb is
     -----------------------------------------------------------------------------------------------
     -- Constants
     -----------------------------------------------------------------------------------------------
-    constant DataWidth_c     : integer := 16;
-    constant BramThreshold_c : integer := 16;
+    constant DataWidth_c : integer := 16;
 
     -----------------------------------------------------------------------------------------------
     -- TB Defnitions
@@ -135,7 +135,7 @@ begin
             Width_g         => DataWidth_c,
             Delay_g         => Delay_g,
             Resource_g      => Resource_g,
-            BramThreshold_g => BramThreshold_c,
+            BramThreshold_g => BramThreshold_g,
             RstState_g      => RstState_g,
             RamBehavior_g   => RamBehavior_g
         )
