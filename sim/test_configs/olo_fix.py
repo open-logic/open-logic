@@ -835,6 +835,8 @@ def add_configs(olo_tb):
     # Overflow
     cosim_overflow = partial(cosim, test_mode='overflow')
     named_config(tb, default_generics | {'OutFmt_g': '(1,-1,15)', 'Round_g': 'Trunc_s', 'Saturate_g': 'None_s', 'Taps_g': 13}, pre_config=cosim_overflow, short_name='Overflow')
+    # Accumulator wider than 53 bits (requires an exact model)
+    named_config(tb, default_generics | {'InFmt_g': '(1,0,26)', 'CoefFmt_g': '(1,0,26)', 'OutFmt_g': '(1,0,40)'}, pre_config=cosim, short_name='WideAccu')
 
     ### olo_fix_fir_dec_ser_chpar ###
     tb = olo_tb.test_bench('olo_fix_fir_dec_ser_chpar_tb')
@@ -878,6 +880,8 @@ def add_configs(olo_tb):
     # Overflow
     cosim_overflow = partial(cosim, test_mode='overflow')
     named_config(tb, default_generics | {'OutFmt_g': '(1,-1,15)', 'Round_g': 'Trunc_s', 'Saturate_g': 'None_s', 'Taps_g': 13}, pre_config=cosim_overflow, short_name='Overflow')
+    # Accumulator wider than 53 bits (requires an exact model)
+    named_config(tb, default_generics | {'InFmt_g': '(1,0,26)', 'CoefFmt_g': '(1,0,26)', 'OutFmt_g': '(1,0,40)'}, pre_config=cosim, short_name='WideAccu')
 
     ### olo_fix_fir_dec_semi_chtdm ###
     tb = olo_tb.test_bench('olo_fix_fir_dec_semi_chtdm_tb')
@@ -929,6 +933,8 @@ def add_configs(olo_tb):
     # Overflow
     cosim_overflow = partial(cosim, test_mode='overflow')
     named_config(tb, default_generics | {'OutFmt_g': '(1,-1,15)', 'Round_g': 'Trunc_s', 'Saturate_g': 'None_s', 'Taps_g': 13}, pre_config=cosim_overflow, short_name='Overflow')
+    # Accumulator wider than 53 bits (requires an exact model)
+    named_config(tb, default_generics | {'InFmt_g': '(1,0,26)', 'CoefFmt_g': '(1,0,26)', 'OutFmt_g': '(1,0,40)'}, pre_config=cosim, short_name='WideAccu')
 
     ### olo_fix_fir_dec_par_chtdm ###
     tb = olo_tb.test_bench('olo_fix_fir_dec_par_chtdm_tb')
@@ -977,6 +983,8 @@ def add_configs(olo_tb):
     # Overflow
     cosim_overflow = partial(cosim, test_mode='overflow')
     named_config(tb, default_generics | {'OutFmt_g': '(1,-1,15)', 'Round_g': 'Trunc_s', 'Saturate_g': 'None_s', 'Taps_g': 13}, pre_config=cosim_overflow, short_name='Overflow')
+    # Accumulator wider than 53 bits (requires an exact model)
+    named_config(tb, default_generics | {'InFmt_g': '(1,0,26)', 'CoefFmt_g': '(1,0,26)', 'OutFmt_g': '(1,0,40)'}, pre_config=cosim, short_name='WideAccu')
 
     # Symmetric filters (even and odd number of taps)
     sym_generics = default_generics | {'IsSymmetric_g': True}

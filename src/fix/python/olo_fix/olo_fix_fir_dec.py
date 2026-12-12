@@ -8,7 +8,6 @@
 # ---------------------------------------------------------------------------------------------------
 from en_cl_fix_pkg import *
 import numpy as np
-from scipy.signal import lfilter
 
 # ---------------------------------------------------------------------------------------------------
 # Class
@@ -64,6 +63,13 @@ class olo_fix_fir_dec:
         self._mult_fmt = cl_fix_mult_fmt(in_fmt, coef_fmt)
         self._accu_fmt = FixFormat(1, self._out_fmt.I + guard_bits, self._mult_fmt.F)
 
+        # Format of the full-precision sum of all products (cannot overflow). Only the dot products are calculated
+        # on integers (exact, floating point is not exact for wide formats or large intermediate sums), everything
+        # else uses en_cl_fix. int64 is exact up to 63 bits, arbitrary-precision integers are used above.
+        self._sum_fmt = FixFormat(1, self._mult_fmt.I + int(np.ceil(np.log2(self._n_taps))), self._mult_fmt.F)
+        self._int_type = np.int64 if cl_fix_width(self._sum_fmt) <= 63 else object
+        self._coefs_int = self._to_int(self._coefs, coef_fmt)
+
         self.reset()
 
     # ---------------------------------------------------------------------------------------------------
@@ -71,7 +77,7 @@ class olo_fix_fir_dec:
     # ---------------------------------------------------------------------------------------------------
     def reset(self):
         """Reset the delay line to zeros (matches VHDL startup behavior)."""
-        self._delay_line = np.zeros(self._n_taps-1)
+        self._delay_line = np.zeros(self._n_taps-1, dtype=self._int_type)
         self._dec_phase  = 0
 
     def process(self, inp : np.ndarray) -> np.ndarray:
@@ -91,18 +97,31 @@ class olo_fix_fir_dec:
         :return:      Output samples
         """
         # Quantize input
-        sig = cl_fix_from_real(np.array(inp, dtype=float), self._in_fmt)
+        sig = self._to_int(cl_fix_from_real(np.array(inp, dtype=float), self._in_fmt), self._in_fmt)
 
-        # Filter
-        filtered, self._delay_line = lfilter(self._coefs, [1.0], sig, zi=self._delay_line)
-
-        # Decimate
+        # Filter (exact dot products on integers, only for the outputs that survive decimation)
+        ext = np.concatenate((self._delay_line, sig))
         first_sample = (self._ratio - self._dec_phase) % self._ratio
-        decimated = filtered[first_sample::self._ratio]
+        sums = np.convolve(ext, self._coefs_int)[self._n_taps-1:len(ext)][first_sample::self._ratio]
+        self._delay_line = ext[len(ext)-(self._n_taps-1):]
         self._dec_phase = (self._dec_phase + len(sig)) % self._ratio
 
-        # Resize output
-        guard = cl_fix_resize(decimated, self._accu_fmt, self._accu_fmt, FixRound.Trunc_s, FixSaturate.None_s)
-        result = cl_fix_resize(guard, self._accu_fmt, self._out_fmt, self._round, self._saturate)
+        # Back to en_cl_fix (wide data is represented as arbitrary-precision integers)
+        if cl_fix_is_wide(self._sum_fmt):
+            sums = sums.astype(object)
+        else:
+            sums = cl_fix_from_integer(sums, self._sum_fmt)
+
+        # Wrap to the accumulator format (modulo arithmetic as in HDL), then resize to the output format
+        accu = cl_fix_resize(sums, self._sum_fmt, self._accu_fmt, FixRound.Trunc_s, FixSaturate.None_s)
+        result = cl_fix_resize(accu, self._accu_fmt, self._out_fmt, self._round, self._saturate)
 
         return result
+
+    # ---------------------------------------------------------------------------------------------------
+    # Private Methods
+    # ---------------------------------------------------------------------------------------------------
+    def _to_int(self, data, fmt : FixFormat) -> np.ndarray:
+        # Convert fixed-point data to integers with the LSB of fmt (wide data already is integer)
+        ints = data if cl_fix_is_wide(fmt) else cl_fix_to_integer(data, fmt)
+        return np.asarray(ints).astype(self._int_type)
