@@ -117,8 +117,9 @@ class olo_fix_private_lin_approx_qsin:
         Constructor of the olo_fix_private_lin_approx_qsin class
 
         :param in_fmt: Format of the quarter phase input. Must be (0, -2, N) because the input
-                       covers one quadrant only, i.e. the range [0, 0.25) in rotations. The format
-                       must provide more bits than the table has index bits.
+                       covers one quadrant only, i.e. the range [0, 0.25) in rotations. N must be
+                       at least 3. Inputs that do not provide more bits than the table has index
+                       bits are zero padded at the LSB end.
         :param out_fmt: Format of the sine/cosine output. Must be (1, 0, 10..20) or (1, 1, 10..20).
                         Without integer bit the wave is scaled to 1.0-1LSB, with integer bit it is
                         unscaled (peak at 1.0).
@@ -131,18 +132,21 @@ class olo_fix_private_lin_approx_qsin:
                              f"(supported: (1, 0/1, 10..20))")
         self.tbl = QSIN_TABLES[(out_fmt.I, out_fmt.F)]
 
-        # Input format - the quarter phase covers [0, 0.25) and must resolve the table index
+        # Input format - the quarter phase covers [0, 0.25)
         if in_fmt.S != 0 or in_fmt.I != -2:
             raise ValueError(f"olo_fix_private_lin_approx_qsin: in_fmt {in_fmt} must be (0, -2, N) - the "
                              f"quarter phase covers one quadrant only, i.e. the range [0, 0.25) "
                              f"in rotations")
-        if cl_fix_width(in_fmt) <= self.tbl.index_bits:
-            raise ValueError(f"olo_fix_private_lin_approx_qsin: in_fmt {in_fmt} must be wider than "
-                             f"{self.tbl.index_bits} bits for a table with {self.tbl.points} "
-                             f"points")
+        if in_fmt.F < 3:
+            raise ValueError(f"olo_fix_private_lin_approx_qsin: in_fmt {in_fmt} must have at least 3 "
+                             f"fractional bits")
 
         self.out_fmt = out_fmt
         self.in_fmt = in_fmt
+
+        # The calculation requires at least one bit more than the table has index bits. Narrower
+        # inputs are zero padded at the LSB end.
+        self.calc_fmt = FixFormat(0, -2, max(in_fmt.F, self.tbl.index_bits + 3))
 
         # Peak value. Scaled to 1.0-1LSB if the output format has no integer bit.
         self.peak = 1.0 if out_fmt.I == 1 else 1.0 - 2.0**-out_fmt.F
@@ -151,7 +155,7 @@ class olo_fix_private_lin_approx_qsin:
         peak = self.peak
         self.cfg = olo_fix_lin_approx_cfg(
             function=lambda x: np.sin(x*2*np.pi)*peak,
-            in_fmt=in_fmt,
+            in_fmt=self.calc_fmt,
             out_fmt=out_fmt,
             offs_fmt=self.tbl.offs_fmt,
             grad_fmt=self.tbl.grad_fmt,
@@ -184,7 +188,9 @@ class olo_fix_private_lin_approx_qsin:
         if np.isscalar(phase):
             phase = np.array([phase])
 
-        return self._approx.process(cl_fix_from_real(phase, self.in_fmt))
+        phase = cl_fix_from_real(phase, self.in_fmt)
+        phase = cl_fix_resize(phase, self.in_fmt, self.calc_fmt, FixRound.Trunc_s, FixSaturate.None_s)
+        return self._approx.process(phase)
 
     def process(self, phase):
         """
