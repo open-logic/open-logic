@@ -63,7 +63,11 @@ class olo_fix_cplx_mult:
         :param b_q: Input b (quadrature)
         :return: Result as tuple (i, q)
         """
-        # No quantization required (happens in mult/add/sub functions)
+        # Quantize inputs
+        a_i = cl_fix_from_real(a_i, self._a_fmt)
+        a_q = cl_fix_from_real(a_q, self._a_fmt)
+        b_i = cl_fix_from_real(b_i, self._b_fmt)
+        b_q = cl_fix_from_real(b_q, self._b_fmt)
 
         res_II = cl_fix_mult(a_i, self._a_fmt, 
                                 b_i, self._b_fmt, 
