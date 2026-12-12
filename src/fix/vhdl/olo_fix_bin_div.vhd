@@ -130,8 +130,8 @@ begin
 
             case r.State is
                 when Idle_s =>
-                    -- start execution if valid
-                    if In_Valid = '1' then
+                    -- start execution on handshake (In_Ready is low in the first cycle after reset)
+                    if In_Valid = '1' and r.In_Ready = '1' then
                         v.State := Init1_s;
                         v.Num   := In_Num;
                         v.Denom := In_Denom;
