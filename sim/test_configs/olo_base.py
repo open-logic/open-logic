@@ -243,6 +243,8 @@ def add_configs(olo_tb):
         for Polarity in [0, 1]:
             for AsyncOutput in [True, False]:
                 named_config(tb, {'RstPulseCycles_g': Cycles, 'RstInPolarity_g': Polarity, 'AsyncResetOutput_g': AsyncOutput})
+    for Cycles in [4, 50]:
+        named_config(tb, {'RstPulseCycles_g': Cycles, 'AsyncResetOutput_g': False})
 
     ### olo_base_fifo_packet ###
     fifo_packet_tb = 'olo_base_fifo_packet_tb'
