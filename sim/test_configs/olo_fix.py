@@ -669,7 +669,9 @@ def add_configs(olo_tb):
                 overrides = {'Mode_g': Mode, 'IqHandling_g': IqHandling, 'Implementation_g': Implementation}
 
                 # Differnet Mult Regs
-                for MultRegs in [1, 3]:
+                # MultRegs_g=0 is only supported for TDM (Parallel uses olo_fix_madd)
+                MultRegsList = [0, 1, 3] if IqHandling == 'TDM' else [1, 3]
+                for MultRegs in MultRegsList:
                     overrides['MultRegs_g'] = MultRegs
                     named_config(tb, default_generics | overrides, pre_config=cosim)
 
@@ -764,7 +766,9 @@ def add_configs(olo_tb):
     cosim = olo_fix_mix_c2r.cosim.cosim
 
     for IqHandling in ['Parallel', 'TDM']:
-        for MultRegs in [1, 3]:
+        # MultRegs_g=0 is only supported for TDM (Parallel uses olo_fix_madd)
+        MultRegsList = [0, 1, 3] if IqHandling == 'TDM' else [1, 3]
+        for MultRegs in MultRegsList:
             named_config(tb, default_generics | {'MultRegs_g': MultRegs, 'IqHandling_g': IqHandling}, pre_config=cosim)
         for Round in ['Trunc_s', 'NonSymNeg_s']:
             for Sat in ['None_s', 'SatWarn_s']:
