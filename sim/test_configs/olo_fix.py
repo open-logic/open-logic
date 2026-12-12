@@ -413,6 +413,11 @@ def add_configs(olo_tb):
                         pre_config=cosim,
                         short_name=f'{Mode}-NoSaturation')
 
+        # Test saturation with numerator much wider than output (quotient far out of range)
+        named_config(tb, default_generics  | {'NumFmt_g': '(1,8,0)', 'DenomFmt_g': '(1,2,4)', 'OutFmt_g': '(1,1,6)'},
+                        pre_config=cosim,
+                        short_name=f'{Mode}-OverflowWideNum')
+
 
     ### olo_fix_cic_dec_tdm ###
     tb = olo_tb.test_bench('olo_fix_cic_dec_tdm_tb')    
