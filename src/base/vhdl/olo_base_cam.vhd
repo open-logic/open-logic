@@ -234,8 +234,9 @@ begin
             SetMask_v(fromUslv(to01(r.Addr_1))) := '1';
         end if;
         if r.Clear_1 = '1' then
-            -- Clear single CAM entry
-            ClearMask_v(fromUslv(to01(r.Addr_1))) := '0';
+            -- Clear single CAM entry (only if the content is stored in this address, otherwise clearing would
+            -- remove partial matches of the content that is actually stored in this address)
+            ClearMask_v(fromUslv(to01(r.Addr_1))) := not v.Match_2(fromUslv(to01(r.Addr_1)));
         end if;
         if r.ClearAll_1 = '1' then
             -- Clear all CAM entries - this overrides the single clear mask

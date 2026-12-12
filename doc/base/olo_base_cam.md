@@ -92,7 +92,7 @@ application.
 | Wr_Content  | in     | _ContentWidth_g_          | -       | Content to find to modify entry for                          |
 | Wr_Addr     | in     | ceil(log2(_Addresses_g_)) | -       | Address to modify entry for                                  |
 | Wr_Write    | in     | 1                         | -       | Write _Wr_Content_ to _Wr_Addr_ in CAM. <br />Note that the **user must ensure that this address is NOT occupied at the time of writing** to it. |
-| Wr_Clear    | in     | 1                         | '0'     | Clear _Wr_Content_ from _Wr_Addr_. Only this exact content is removed from this exact address. |
+| Wr_Clear    | in     | 1                         | '0'     | Clear _Wr_Content_ from _Wr_Addr_. Only this exact content is removed from this exact address. If _Wr_Content_ is not stored in _Wr_Addr_, nothing is cleared. |
 | Wr_ClearAll | in     | 1                         | '0'     | Clear _Wr_Content_ from all addresses it is stored in (_Wr_Addr_ is ignored). |
 | Wr_Valid    | in     | 1                         | -       | AXI4-Stream handshaking signal for _Wr_..._                  |
 | Wr_Ready    | out    | 1                         | N/A     | AXI4-Stream handshaking signal for _Wr_..._                  |

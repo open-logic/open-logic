@@ -355,6 +355,24 @@ begin
                 pushConfigIn(net, Content => 16#14#, Addr => 16#05#, Clear => true);
             end if;
 
+            if run("ClearWrongContent") then
+                -- Configure (the two contents only differ in the MSB and hence share the lower RAM block addresses)
+                pushConfigIn(net, Content => 16#013#, Addr => 16#04#, Write => true);
+                pushConfigIn(net, Content => 16#014#, Addr => 16#05#, Write => true, Blocking => true);
+                wait for 3*ClkPeriod_c;
+                -- Clear a content that is not stored in this address, the stored entry must not be affected
+                pushConfigIn(net, Content => 16#013# + 2**(ContentWidth_g-1), Addr => 16#04#, Clear => true, Blocking => true);
+                wait for 3*ClkPeriod_c;
+                readCam(net, Content => 16#013#, Addr => 16#04#, Msg => "Stored entry still present");
+                readCam(net, Content => 16#013# + 2**(ContentWidth_g-1), Found => false, Msg => "Wrong content not found");
+                readCam(net, Content => 16#014#, Addr => 16#05#, Blocking => true, Msg => "Other entry still present");
+                -- Clear the correct content
+                pushConfigIn(net, Content => 16#013#, Addr => 16#04#, Clear => true, Blocking => true);
+                wait for 3*ClkPeriod_c;
+                readCam(net, Content => 16#013#, Found => false, Msg => "Stored entry cleared");
+                readCam(net, Content => 16#014#, Addr => 16#05#, Blocking => true, Msg => "Other entry still present 2");
+            end if;
+
             if run("SameContent-TwoAddresses") then
                 -- Configure
                 pushConfigIn(net, Content => 16#13#, Addr => 16#04#, Write => true);
