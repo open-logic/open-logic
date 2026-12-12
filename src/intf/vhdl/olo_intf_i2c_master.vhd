@@ -144,6 +144,7 @@ architecture rtl of olo_intf_i2c_master is
         ShReg          : std_logic_vector(8 downto 0);
         CmdTimeout     : std_logic;
         Status_CmdTo   : std_logic;
+        StopSeen       : std_logic;
     end record;
 
     signal r, r_next : TwoProcess_r;
@@ -521,8 +522,9 @@ begin
                 if r.QPeriodTick = '1' then
                     v.Fsm := Stop3_s;
                 end if;
-                v.SclOut := '1';
-                v.SdaOut := '0';
+                v.StopSeen := '0';
+                v.SclOut   := '1';
+                v.SdaOut   := '0';
 
                 -- Handle Clock Stretching (slave keeps SCL low)
                 if I2cScl_Sync = '0' then
@@ -531,9 +533,14 @@ begin
                 end if;
 
             when Stop3_s =>
+                -- A stop condition detected on the bus means the stop was successful (even if another master
+                -- pulls SDA low for its start condition before the end of the quarter period)
+                if I2cStop_v = '1' then
+                    v.StopSeen := '1';
+                end if;
                 if r.QPeriodTick = '1' then
                     -- Handle Arbitration
-                    if I2cSda_Sync = '0' then
+                    if I2cSda_Sync = '0' and r.StopSeen = '0' and I2cStop_v = '0' then
                         v.Fsm := ArbitLost_s;
                     -- Else the STOP was successful
                     else
