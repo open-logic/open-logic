@@ -39,6 +39,8 @@ entity olo_axi_master_simple_tb is
         ImplWrite_g                 : boolean                 := true;
         RamBehavior_g               : string                  := "RBW";
         UserTransactionSizeBits_g   : natural range 1 to 16   := 10;
+        -- Size zero tests trigger the simulation error of the DUT, they only run in a dedicated config
+        SizeZeroTests_g             : boolean                 := false;
         runner_cfg                  : string
     );
 end entity;
@@ -438,6 +440,87 @@ begin
                     pushWrData(net, X"05");
                     -- Blocking
                     expectWrResponse(RespError);
+                end if;
+            end if;
+
+            -- *** Size Zero (not supported, command interface locked until reset) ***
+            if run("SizeZero-Write") then
+                if SizeZeroTests_g and ImplWrite_g then
+                    -- A command accepted before completes normally
+                    expect_single_write (net, AxiSlave_c, X"1080", X"ABCD");
+                    pushCommand(net, WrCmdMaster_c, X"1080", 1);
+                    pushWrData(net, X"ABCD");
+                    -- Size zero: accepted, discarded, interface locked
+                    pushCommand(net, WrCmdMaster_c, X"1080", 0);
+                    expectWrResponse(RespSuccess);
+                    wait_until_idle(net, as_sync(WrCmdMaster_c));
+
+                    for i in 0 to 99 loop
+                        wait until rising_edge(Clk);
+                        check_equal(CmdWr_Ready, '0', "CmdWr_Ready locked");
+                        check_equal(AxiMs.aw_valid, '0', "No AXI write for size zero");
+                        check_equal(Wr_Done, '0', "No Wr_Done for size zero");
+                        check_equal(Wr_Error, '0', "No Wr_Error for size zero");
+                    end loop;
+
+                    -- The read interface still works
+                    if ImplRead_g then
+                        push_single_read (net, AxiSlave_c, X"0200", X"120A");
+                        pushCommand(net, RdCmdMaster_c, X"0200", 1);
+                        expectRdData(net, X"120A");
+                        expectRdResponse(RespSuccess);
+                    end if;
+                    -- Reset releases the lock (after all data was transferred)
+                    wait_until_idle(net, as_sync(AxiSlave_c));
+                    wait_until_idle(net, as_sync(RdDataSlave_c));
+                    Rst <= '1';
+                    wait until rising_edge(Clk);
+                    Rst <= '0';
+                    wait until rising_edge(Clk);
+                    expect_single_write (net, AxiSlave_c, X"1100", X"ABC1");
+                    pushCommand(net, WrCmdMaster_c, X"1100", 1);
+                    pushWrData(net, X"ABC1");
+                    expectWrResponse(RespSuccess);
+                end if;
+            end if;
+
+            if run("SizeZero-Read") then
+                if SizeZeroTests_g and ImplRead_g then
+                    -- A command accepted before completes normally
+                    push_single_read (net, AxiSlave_c, X"0200", X"120A");
+                    pushCommand(net, RdCmdMaster_c, X"0200", 1);
+                    -- Size zero: accepted, discarded, interface locked
+                    pushCommand(net, RdCmdMaster_c, X"0200", 0);
+                    expectRdData(net, X"120A");
+                    expectRdResponse(RespSuccess);
+                    wait_until_idle(net, as_sync(RdCmdMaster_c));
+
+                    for i in 0 to 99 loop
+                        wait until rising_edge(Clk);
+                        check_equal(CmdRd_Ready, '0', "CmdRd_Ready locked");
+                        check_equal(AxiMs.ar_valid, '0', "No AXI read for size zero");
+                        check_equal(Rd_Done, '0', "No Rd_Done for size zero");
+                        check_equal(Rd_Error, '0', "No Rd_Error for size zero");
+                    end loop;
+
+                    -- The write interface still works
+                    if ImplWrite_g then
+                        expect_single_write (net, AxiSlave_c, X"1080", X"ABCD");
+                        pushCommand(net, WrCmdMaster_c, X"1080", 1);
+                        pushWrData(net, X"ABCD");
+                        expectWrResponse(RespSuccess);
+                    end if;
+                    -- Reset releases the lock (after all data was transferred)
+                    wait_until_idle(net, as_sync(AxiSlave_c));
+                    wait_until_idle(net, as_sync(RdDataSlave_c));
+                    Rst <= '1';
+                    wait until rising_edge(Clk);
+                    Rst <= '0';
+                    wait until rising_edge(Clk);
+                    push_single_read (net, AxiSlave_c, X"0300", X"120B");
+                    pushCommand(net, RdCmdMaster_c, X"0300", 1);
+                    expectRdData(net, X"120B");
+                    expectRdResponse(RespSuccess);
                 end if;
             end if;
 

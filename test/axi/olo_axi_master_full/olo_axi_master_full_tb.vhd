@@ -39,6 +39,8 @@ entity olo_axi_master_full_tb is
         ImplWrite_g                 : boolean                := true;
         RamBehavior_g               : string                 := "RBW";
         UserTransactionSizeBits_g   : natural                := 10;
+        -- Size zero tests trigger the simulation error of the DUT, they only run in a dedicated config
+        SizeZeroTests_g             : boolean                := false;
         runner_cfg                  : string
     );
 end entity;
@@ -421,6 +423,98 @@ begin
                         expectRdData(net, Data_v, beats => 1);
                     end loop;
 
+                end if;
+            end if;
+
+            -- *** Size Zero (not supported, command interface locked until reset) ***
+            if run("SizeZero-Write") then
+                if SizeZeroTests_g and ImplWrite_g then
+                    Addr_v := resize(x"0800", AxiAddrWidth_g);
+                    Data_v := resize(x"12", UserDataWidth_g);
+                    -- A command accepted before completes normally
+                    expect_single_write(net, AxiSlave_c, axiWordAddr(Addr_v),
+                        dataAsVectorAligned(Addr_v, Data_v), strb => strbAsVectorAligned(Addr_v, 1));
+                    pushCommand(net, WrCmdMaster_c, Addr_v, 1);
+                    pushWrData(net, Data_v);
+                    -- Size zero: accepted, discarded, interface locked
+                    pushCommand(net, WrCmdMaster_c, Addr_v, 0);
+                    expectWrResponse(RespSuccess);
+                    wait_until_idle(net, as_sync(WrCmdMaster_c));
+
+                    for i in 0 to 99 loop
+                        wait until rising_edge(Clk);
+                        check_equal(CmdWr_Ready, '0', "CmdWr_Ready locked");
+                        check_equal(AxiMs.aw_valid, '0', "No AXI write for size zero");
+                        check_equal(Wr_Done, '0', "No Wr_Done for size zero");
+                        check_equal(Wr_Error, '0', "No Wr_Error for size zero");
+                    end loop;
+
+                    -- The read interface still works
+                    if ImplRead_g then
+                        Addr_v := resize(x"1800", AxiAddrWidth_g);
+                        push_single_read(net, AxiSlave_c, axiWordAddr(Addr_v), dataAsVectorAligned(Addr_v, Data_v));
+                        pushCommand(net, RdCmdMaster_c, Addr_v, 1);
+                        expectRdResponse(RespSuccess);
+                        expectRdData(net, Data_v, beats => 1);
+                    end if;
+                    -- Reset releases the lock (after all data was transferred)
+                    wait_until_idle(net, as_sync(AxiSlave_c));
+                    wait_until_idle(net, as_sync(RdDataSlave_c));
+                    Rst    <= '1';
+                    wait until rising_edge(Clk);
+                    Rst    <= '0';
+                    wait until rising_edge(Clk);
+                    Addr_v := resize(x"0900", AxiAddrWidth_g);
+                    expect_single_write(net, AxiSlave_c, axiWordAddr(Addr_v),
+                        dataAsVectorAligned(Addr_v, Data_v), strb => strbAsVectorAligned(Addr_v, 1));
+                    pushCommand(net, WrCmdMaster_c, Addr_v, 1);
+                    pushWrData(net, Data_v);
+                    expectWrResponse(RespSuccess);
+                end if;
+            end if;
+
+            if run("SizeZero-Read") then
+                if SizeZeroTests_g and ImplRead_g then
+                    Addr_v := resize(x"1800", AxiAddrWidth_g);
+                    Data_v := resize(x"34", UserDataWidth_g);
+                    -- A command accepted before completes normally
+                    push_single_read(net, AxiSlave_c, axiWordAddr(Addr_v), dataAsVectorAligned(Addr_v, Data_v));
+                    pushCommand(net, RdCmdMaster_c, Addr_v, 1);
+                    -- Size zero: accepted, discarded, interface locked
+                    pushCommand(net, RdCmdMaster_c, Addr_v, 0);
+                    expectRdResponse(RespSuccess);
+                    expectRdData(net, Data_v, beats => 1);
+                    wait_until_idle(net, as_sync(RdCmdMaster_c));
+
+                    for i in 0 to 99 loop
+                        wait until rising_edge(Clk);
+                        check_equal(CmdRd_Ready, '0', "CmdRd_Ready locked");
+                        check_equal(AxiMs.ar_valid, '0', "No AXI read for size zero");
+                        check_equal(Rd_Done, '0', "No Rd_Done for size zero");
+                        check_equal(Rd_Error, '0', "No Rd_Error for size zero");
+                    end loop;
+
+                    -- The write interface still works
+                    if ImplWrite_g then
+                        Addr_v := resize(x"0800", AxiAddrWidth_g);
+                        expect_single_write(net, AxiSlave_c, axiWordAddr(Addr_v),
+                            dataAsVectorAligned(Addr_v, Data_v), strb => strbAsVectorAligned(Addr_v, 1));
+                        pushCommand(net, WrCmdMaster_c, Addr_v, 1);
+                        pushWrData(net, Data_v);
+                        expectWrResponse(RespSuccess);
+                    end if;
+                    -- Reset releases the lock (after all data was transferred)
+                    wait_until_idle(net, as_sync(AxiSlave_c));
+                    wait_until_idle(net, as_sync(RdDataSlave_c));
+                    Rst    <= '1';
+                    wait until rising_edge(Clk);
+                    Rst    <= '0';
+                    wait until rising_edge(Clk);
+                    Addr_v := resize(x"1900", AxiAddrWidth_g);
+                    push_single_read(net, AxiSlave_c, axiWordAddr(Addr_v), dataAsVectorAligned(Addr_v, Data_v));
+                    pushCommand(net, RdCmdMaster_c, Addr_v, 1);
+                    expectRdResponse(RespSuccess);
+                    expectRdData(net, Data_v, beats => 1);
                 end if;
             end if;
 
