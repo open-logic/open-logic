@@ -207,7 +207,11 @@ package body olo_fix_pkg is
         rnd      : FixRound_t    := Trunc_s;
         sat      : FixSaturate_t := None_s) return std_logic_vector is
         -- Local declaratoins
-        constant FullFmt_c : FixFormat_t := (max(aFmt.S, rFmt.S), max(aFmt.I+maxShift, rFmt.I), max(aFmt.F-minShift, rFmt.F+1)); -- Additional bit for rounding
+        -- The full format contains the input format (no bits lost before shifting, also if the shift range does
+        -- not contain zero), all shifted values and an additional bit for rounding
+        constant FullFmt_c : FixFormat_t := (max(aFmt.S, rFmt.S),
+                                             max(max(aFmt.I, aFmt.I+maxShift), rFmt.I),
+                                             max(max(aFmt.F, aFmt.F-minShift), rFmt.F+1));
         variable FullA_v   : std_logic_vector(cl_fix_width(FullFmt_c)-1 downto 0);
         variable FullOut_v : std_logic_vector(FullA_v'range);
     begin
