@@ -1307,7 +1307,9 @@ def add_configs(olo_tb):
                              ('(0, 0, 28)', '(1, 0, 20)'),
                              # Very narrow phases (zero padded internally for olo_fix_sin)
                              ('(0, 0, 1)', '(1, 0, 16)'),
-                             ('(0, 0, 2)', '(1, 1, 10)')]:
+                             ('(0, 0, 2)', '(1, 1, 10)'),
+                             # Very wide phases (> float precision)
+                             ('(0, 0, 54)', '(1, 0, 16)'), ('(0, 0, 64)', '(1, 1, 18)')]:
         named_config(tb, default_generics | {'Channels_g': 3, 'PhaseFmt_g': PhaseFmt, 'OutFmt_g': OutFmt},
                      pre_config=cosim, short_name=f'PhaseFmt_g={PhaseFmt}-OutFmt_g={OutFmt}')
 
