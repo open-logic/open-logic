@@ -95,7 +95,7 @@ The FIFO can be optimized for two targets.
 | RamBehavior_g      | string    | "RBW"   | "RBW" = read-before-write, "WBR" = write-before-read<br/>For details refer to the description in [olo_base_ram_sdp](./olo_base_ram_sdp.md). |
 | SmallRamStyle_g    | string    | "auto"  | Same as _RamStyle_g_ but applies to the small FIFO for packet sizes instead of the main RAM. <br>Offers the additional option "same" to use the same value as for _RamStyle_g_. <br>**Not used for _FeatureSet_g=DROP_ONLY_** |
 | SmallRamBehavior_g | string    | "same"  | Same as _RamBehavior_g_ but applies to the small FIFO for packet sizes instead of the main RAM. <br>Offers the additional option "same" to use the same value as for _RamBehavior_g_. <br>**Not used for _FeatureSet_g=DROP_ONLY_**|
-| MaxPackets_g       | positive  | 17      | Controls how many packets can be stored at maximum in the FIFO (i.e. controls the size of the packet-size FIFO).<br>Range: 2 ... 2^31-1 <br>**Optional for _FeatureSet_g=DROP_ONLY_**|
+| MaxPackets_g       | positive  | 17      | Controls how many packets can be stored at maximum in the FIFO (i.e. controls the size of the packet-size FIFO).<br>Range: 2 ... 2^31-1 <br>**Note:** For _Optimization_g=THROUGHPUT_ the value 2 is internally increased to 3 (required for back-to-back packets), hence up to 3 packets are stored in this case.<br>**Optional for _FeatureSet_g=DROP_ONLY_**|
 
 ## Interfaces
 
@@ -159,7 +159,8 @@ FIFO for the end-address is _MaxPackets_g-1_. This is also the reason for the de
 default size of the FIFO (maps well to distributed RAM in all common FPGA architectures) and one more packet is
 currently being read-out.
 
-The _olo_base_fifo_packet_ does stop accepting new packets when _MaxPackets_g_ is reached.
+The _olo_base_fifo_packet_ does stop accepting new packets when _MaxPackets_g_ is reached (exception: for
+_Optimization_g=THROUGHPUT_ and _MaxPackets_g=2_, up to 3 packets are accepted).
 
 #### FeatureSet_g = DROP_ONLY
 
