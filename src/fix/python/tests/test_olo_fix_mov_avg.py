@@ -76,6 +76,17 @@ class TestOloFixMovAvg(unittest.TestCase):
         for r, e in zip(result, self.expected):
             self.assertAlmostEqual(r, e, delta=0.05)
 
+    def test_unsigned_out_saturation(self):
+        # Negative averages must saturate to zero for an unsigned output, independently of the gain correction path
+        data = [-0.5]*8
+        for taps in [4, 5]:
+            for gain_corr_type in ["EXACT", "SHIFT", "NONE"]:
+                dut = olo_fix_mov_avg(taps=taps, in_fmt=FixFormat(1, 0, 8), out_fmt=FixFormat(0, 2, 8),
+                                      gain_corr_type=gain_corr_type, saturate=FixSaturate.Sat_s)
+                result = dut.process(data)
+                for r in result:
+                    self.assertEqual(r, 0.0, f"taps={taps}, gain_corr_type={gain_corr_type}")
+
     def test_invalid_gain_corr_type(self):
         with self.assertRaises(ValueError):
             olo_fix_mov_avg(taps=3, in_fmt=FixFormat(1, 8, 8), out_fmt=FixFormat(1, 8, 8), gain_corr_type="INVALID")

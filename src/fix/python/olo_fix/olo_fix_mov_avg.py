@@ -35,7 +35,7 @@ class olo_fix_mov_avg:
         :param out_fmt: Format of the output
         :param gain_corr_coef_fmt: Format of the gain correction coefficient. Must be (0,1,x) - see documentation
         :param gain_corr_data_fmt: Format of the data for gain correction multiplier. Only used for "EXACT" gain 
-                                   correction type. If "AUTO", the format is automatically determined to (out_fmt.S, out_fmt.I+1, out_fmt.F + 3).
+                                   correction type. If "AUTO", the format is automatically determined to (in_fmt.S, in_fmt.I, out_fmt.F + 3).
         :param gain_corr_type: Type of gain correction: 
                                "EXACT" = correct gain precisely with a multiplier
                                "SHIFT" = correct gain into the range 0.5 <= gain < 1 by shifting
@@ -62,7 +62,8 @@ class olo_fix_mov_avg:
         # gain_corr_data_fmt
         if isinstance(gain_corr_data_fmt, str):
             if gain_corr_data_fmt.upper() == "AUTO":
-                self._gain_corr_data_fmt = FixFormat(out_fmt.S, in_fmt.I, out_fmt.F + 3)
+                # Sign of the input: the data is not saturated before the gain correction, saturation is applied at its output
+                self._gain_corr_data_fmt = FixFormat(in_fmt.S, in_fmt.I, out_fmt.F + 3)
             else:
                 raise ValueError(f"olo_fix_mov_avg: Invalid value for gain_corr_data_fmt: {gain_corr_data_fmt} (should be 'AUTO' or a FixFormat)")
         elif isinstance(gain_corr_data_fmt, FixFormat):
