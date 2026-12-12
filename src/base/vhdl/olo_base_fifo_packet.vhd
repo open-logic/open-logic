@@ -233,15 +233,23 @@ begin
                 v.WrPacketActive := '0';
             end if;
 
-            -- Write to RAM
-            RamWrEna <= '1';
+            -- Write to RAM (not for data of dropped packets, the write address may point to occupied memory
+            -- in this case because In_Ready is forced high while dropping)
+            if r.DropLatch = '0' then
+                RamWrEna <= '1';
+            end if;
 
         end if;
 
-        -- Avoid blocking due to Full detection for oversized packets
+        -- Avoid blocking due to Full detection for oversized packets (but stay full if the FIFO is full
+        -- with completely written packets)
         if r.DropLatch = '1' then
             v.WrAddr := r.WrPacketStart;
-            v.Full   := '0';
+            if r.WrPacketStart = r.RdPacketStart then
+                v.Full := '1';
+            else
+                v.Full := '0';
+            end if;
         end if;
 
         -- Output
