@@ -15,6 +15,8 @@ sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 from olo_fix import olo_fix_mov_avg
 from en_cl_fix_pkg import *
 import copy
+import io
+import contextlib
 
 # Note: Test coverage is OK for the Open Logic code, it does not cover all numerics because
 #       this is covered by en_cl_fix_pkg tests already.
@@ -43,6 +45,13 @@ class TestOloFixMovAvg(unittest.TestCase):
         result_scalar = [self.dut.next(self.data[:2]), self.dut.next(self.data[2:])]
         result_scalar = np.concatenate(result_scalar)
         self.assertTrue((result_vec == result_scalar).all())
+
+    def test_no_console_output(self):
+        # The model must not print anything (e.g. no debug output)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.dut.process(self.data)
+        self.assertEqual(out.getvalue(), "")
 
     def test_gc_shift(self):
         self.dut = olo_fix_mov_avg(taps=3, in_fmt=FixFormat(1, 8, 8), out_fmt=FixFormat(1, 8, 8), gain_corr_type="SHIFT")
