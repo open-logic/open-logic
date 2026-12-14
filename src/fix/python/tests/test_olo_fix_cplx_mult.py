@@ -25,8 +25,11 @@ class TestOloFixCplxMult(unittest.TestCase):
 
         self.a = [-5.5+0j, 3.25+1.25j, -1.0-1.25j, 0.0+0.0j, 4.5-0.5j]
         self.b = [1.5+0j, -2.25-0.25j, 0.5+0.5j, 0.0+0.0j, -4.5+0.5j]
-        self.expected_mult = np.array(self.a) * np.array(self.b)
-        self.expected_mix = np.array(self.a) * np.conj(np.array(self.b))
+        # Expected values are based on the quantized inputs (b = -4.5 is out of range of b_fmt and saturates to -4.0)
+        a_q = cl_fix_from_real(np.real(self.a), FixFormat(1, 8, 8)) + 1j*cl_fix_from_real(np.imag(self.a), FixFormat(1, 8, 8))
+        b_q = cl_fix_from_real(np.real(self.b), FixFormat(1, 2, 2)) + 1j*cl_fix_from_real(np.imag(self.b), FixFormat(1, 2, 2))
+        self.expected_mult = a_q * b_q
+        self.expected_mix = a_q * np.conj(b_q)
 
     def test_scalar(self):
         resi, resq = self.dut_mult.process(np.real(self.a[0]), np.imag(self.a[0]), np.real(self.b[0]), np.imag(self.b[0]))
@@ -75,6 +78,13 @@ class TestOloFixCplxMult(unittest.TestCase):
     def test_illegal_operation(self):
         with self.assertRaises(ValueError):
             olo_fix_cplx_mult(a_fmt=FixFormat(1, 8, 8), b_fmt=FixFormat(1,2,2), result_fmt=FixFormat(1, 10, 10), mode="INVALID") 
+
+    def test_input_quantization_like_other_models(self):
+        # Inputs are quantized with cl_fix_from_real() (round half-up, saturate) as in all other models
+        dut = olo_fix_cplx_mult(a_fmt=FixFormat(1, 2, 2), b_fmt=FixFormat(1, 2, 2), result_fmt=FixFormat(1, 10, 10), mode="MULT")
+        resi, resq = dut.process(0.376, 5.0, 1.0, 0.0)
+        self.assertEqual(resi, 0.5)   # 0.376 -> 0.5 (not truncated to 0.25)
+        self.assertEqual(resq, 3.75)  # 5.0 -> 3.75 (saturated, not wrapped to -3.0)
 
     def test_quantization(self):
         self.dut_mult = olo_fix_cplx_mult(a_fmt=FixFormat(1, 2, 2), b_fmt=FixFormat(1,2,2), result_fmt=FixFormat(1, 10, 10), mode="MULT")
