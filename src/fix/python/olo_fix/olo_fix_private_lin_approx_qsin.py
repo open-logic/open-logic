@@ -146,7 +146,7 @@ class olo_fix_private_lin_approx_qsin:
 
         # The calculation requires at least one bit more than the table has index bits. Narrower
         # inputs are zero padded at the LSB end.
-        self.calc_fmt = FixFormat(0, -2, max(in_fmt.F, self.tbl.index_bits + 3))
+        self.in_padded_fmt = FixFormat(0, -2, max(in_fmt.F, self.tbl.index_bits + 3))
 
         # Peak value. Scaled to 1.0-1LSB if the output format has no integer bit.
         self.peak = 1.0 if out_fmt.I == 1 else 1.0 - 2.0**-out_fmt.F
@@ -155,7 +155,7 @@ class olo_fix_private_lin_approx_qsin:
         peak = self.peak
         self.cfg = olo_fix_lin_approx_cfg(
             function=lambda x: np.sin(x*2*np.pi)*peak,
-            in_fmt=self.calc_fmt,
+            in_fmt=self.in_padded_fmt,
             out_fmt=out_fmt,
             offs_fmt=self.tbl.offs_fmt,
             grad_fmt=self.tbl.grad_fmt,
@@ -189,8 +189,8 @@ class olo_fix_private_lin_approx_qsin:
             phase = np.array([phase])
 
         phase = cl_fix_from_real(phase, self.in_fmt)
-        phase = cl_fix_resize(phase, self.in_fmt, self.calc_fmt, FixRound.Trunc_s, FixSaturate.None_s)
-        return self._approx.process(phase)
+        phase_padded = cl_fix_resize(phase, self.in_fmt, self.in_padded_fmt, FixRound.Trunc_s, FixSaturate.None_s)
+        return self._approx.process(phase_padded)
 
     def process(self, phase):
         """

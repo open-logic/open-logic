@@ -103,7 +103,7 @@ architecture rtl of olo_fix_private_lin_approx_qsin is
 
     -- The calculation requires at least one bit more than the table has index bits. Narrower
     -- inputs are zero padded at the LSB end (pure wiring).
-    constant CalcFmt_c : FixFormat_t := (0, -2, max(InFmt_c.F, log2ceil(Points_c) + 3));
+    constant InPaddedFmt_c : FixFormat_t := (0, -2, max(InFmt_c.F, log2ceil(Points_c) + 3));
 
     -- Table types
     subtype TblEntry_t is std_logic_vector(TblWidth_c - 1 downto 0);
@@ -132,12 +132,12 @@ architecture rtl of olo_fix_private_lin_approx_qsin is
     attribute syn_romstyle of Table_v : variable is MemStyle_g;
 
     -- Signals
-    signal AddrA : std_logic_vector(log2ceil(Points_c) - 1 downto 0);
-    signal DataA : TblData_t;
-    signal AddrB : std_logic_vector(log2ceil(Points_c) - 1 downto 0);
-    signal DataB : TblData_t;
-    signal CalcA : std_logic_vector(cl_fix_width(CalcFmt_c) - 1 downto 0);
-    signal CalcB : std_logic_vector(cl_fix_width(CalcFmt_c) - 1 downto 0);
+    signal AddrA       : std_logic_vector(log2ceil(Points_c) - 1 downto 0);
+    signal DataA       : TblData_t;
+    signal AddrB       : std_logic_vector(log2ceil(Points_c) - 1 downto 0);
+    signal DataB       : TblData_t;
+    signal In_A_Padded : std_logic_vector(cl_fix_width(InPaddedFmt_c) - 1 downto 0);
+    signal In_B_Padded : std_logic_vector(cl_fix_width(InPaddedFmt_c) - 1 downto 0);
 
 begin
 
@@ -185,15 +185,15 @@ begin
     end process;
 
     -- *** Input Padding ***
-    CalcA <= cl_fix_resize(In_A, InFmt_c, CalcFmt_c, Trunc_s, None_s);
-    CalcB <= cl_fix_resize(In_B, InFmt_c, CalcFmt_c, Trunc_s, None_s);
+    In_A_Padded <= cl_fix_resize(In_A, InFmt_c, InPaddedFmt_c, Trunc_s, None_s);
+    In_B_Padded <= cl_fix_resize(In_B, InFmt_c, InPaddedFmt_c, Trunc_s, None_s);
 
     -- *** Component Instantiations ***
 
     -- Port A calculation
     i_calc_a : entity work.olo_fix_lin_approx_calc
         generic map (
-            InFmt_g        => to_string(CalcFmt_c),
+            InFmt_g        => to_string(InPaddedFmt_c),
             OutFmt_g       => OutFmt_g,
             OffsFmt_g      => OffsFmt_c,
             GradFmt_g      => GradFmt_c,
@@ -206,7 +206,7 @@ begin
             Clk        => Clk,
             Rst        => Rst,
             In_Valid   => In_Valid,
-            In_Data    => CalcA,
+            In_Data    => In_A_Padded,
             Out_Valid  => Out_Valid,
             Out_Result => Out_A,
             Tbl_Addr   => AddrA,
@@ -218,7 +218,7 @@ begin
 
         i_calc_b : entity work.olo_fix_lin_approx_calc
             generic map (
-                InFmt_g        => to_string(CalcFmt_c),
+                InFmt_g        => to_string(InPaddedFmt_c),
                 OutFmt_g       => OutFmt_g,
                 OffsFmt_g      => OffsFmt_c,
                 GradFmt_g      => GradFmt_c,
@@ -231,7 +231,7 @@ begin
                 Clk        => Clk,
                 Rst        => Rst,
                 In_Valid   => In_Valid,
-                In_Data    => CalcB,
+                In_Data    => In_B_Padded,
                 Out_Valid  => open,
                 Out_Result => Out_B,
                 Tbl_Addr   => AddrB,
