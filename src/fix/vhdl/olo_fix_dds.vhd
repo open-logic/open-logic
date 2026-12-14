@@ -75,7 +75,9 @@ architecture rtl of olo_fix_dds is
 
     -- The phase is rounded to three fractional bits more than the output before it is applied to
     -- olo_fix_sin. This keeps the error caused by phase quantization below half an LSB.
-    constant SinPhaseFmt_c : FixFormat_t := (0, 0, work.olo_base_pkg_math.min(PhaseFmt_c.F, OutFmt_c.F + 3));
+    -- olo_fix_sin requires at least three fractional bits, narrower phases are zero padded (pure wiring).
+    constant SinPhaseFmt_c : FixFormat_t := (0, 0, work.olo_base_pkg_math.max(
+                                                    work.olo_base_pkg_math.min(PhaseFmt_c.F, OutFmt_c.F + 3), 3));
 
     -- Types
     subtype Phase_t is std_logic_vector(cl_fix_width(PhaseFmt_c) - 1 downto 0);

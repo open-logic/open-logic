@@ -1304,7 +1304,12 @@ def add_configs(olo_tb):
     # Formats - phase narrower than OutFmt_g.F + 3 (no rounding) and both output scalings
     for PhaseFmt, OutFmt in [('(0, 0, 16)', '(1, 0, 16)'), 
                              ('(0, 0, 32)', '(1, 1, 10)'),
-                             ('(0, 0, 28)', '(1, 0, 20)')]:
+                             ('(0, 0, 28)', '(1, 0, 20)'),
+                             # Very narrow phases (zero padded internally for olo_fix_sin)
+                             ('(0, 0, 1)', '(1, 0, 16)'),
+                             ('(0, 0, 2)', '(1, 1, 10)'),
+                             ('(0, 0, 3)', '(1, 0, 12)'),
+                             ('(0, 0, 7)', '(1, 0, 20)')]:
         named_config(tb, default_generics | {'Channels_g': 3, 'PhaseFmt_g': PhaseFmt, 'OutFmt_g': OutFmt},
                      pre_config=cosim, short_name=f'PhaseFmt_g={PhaseFmt}-OutFmt_g={OutFmt}')
 
