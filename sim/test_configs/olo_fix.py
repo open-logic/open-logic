@@ -1227,6 +1227,12 @@ def add_configs(olo_tb):
             named_config(tb, generics, pre_config=cosim,
                          short_name=f'formats-OutFmt_g=(1,{IntBits},{FracBits})')
 
+    # Inputs not wider than the table index are zero padded (256 points -> 8 index bits). Only the
+    # boundary case is tested here, narrower inputs are covered by the olo_fix_sin configurations.
+    InFmt = '(0, -2, 10)'
+    named_config(tb, default_generics | {'InFmt_g': InFmt}, pre_config=cosim,
+                 short_name=f'padding-InFmt_g={InFmt}')
+
     # Single table read port and different memory styles
     named_config(tb, default_generics | {'UsePortB_g': False}, pre_config=cosim,
                  short_name='port-a-only')
@@ -1262,6 +1268,12 @@ def add_configs(olo_tb):
                   '(0, 0, 11)']:
         named_config(tb, default_generics | {'InFmt_g': InFmt}, pre_config=cosim,
                      short_name=f'InFmt_g={InFmt}')
+
+    # Low phase resolution (zero padded): minimum input width with the smallest table, signed
+    # input with the largest table (padding itself is covered by the olo_fix_lin_approx_qsin tests)
+    for OutFmt, InFmt in [('(1, 0, 10)', '(0, 0, 3)'), ('(1, 1, 20)', '(1, 1, 10)')]:
+        named_config(tb, default_generics | {'OutFmt_g': OutFmt, 'InFmt_g': InFmt}, pre_config=cosim,
+                     short_name=f'padding-OutFmt_g={OutFmt}-InFmt_g={InFmt}')
 
     # Sine only (single table read port)
     named_config(tb, default_generics | {'CosOutput_g': False}, pre_config=cosim,
