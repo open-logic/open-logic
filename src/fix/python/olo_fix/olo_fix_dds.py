@@ -51,7 +51,8 @@ class olo_fix_dds:
 
         # The phase is rounded to three fractional bits more than the output before the sine
         # calculation. Same rule as in the VHDL entity.
-        self.sin_phase_fmt = FixFormat(0, 0, min(phase_fmt.F, out_fmt.F + 3))
+        # olo_fix_sin requires at least three fractional bits, narrower phases are zero padded
+        self.sin_phase_fmt = FixFormat(0, 0, max(min(phase_fmt.F, out_fmt.F + 3), 3))
         self._sin = olo_fix_sin(self.sin_phase_fmt, out_fmt, round, FixSaturate.None_s)
         self.peak = self._sin.peak
 

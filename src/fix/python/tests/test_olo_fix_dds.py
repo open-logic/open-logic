@@ -40,6 +40,20 @@ class TestOloFixDds(unittest.TestCase):
         # Phase is rounded to out_fmt.F + 3 fractional bits, but never widened
         self.assertEqual(olo_fix_dds(FixFormat(0, 0, 32), self.OUT_FMT).sin_phase_fmt, FixFormat(0, 0, 19))
         self.assertEqual(olo_fix_dds(FixFormat(0, 0, 18), self.OUT_FMT).sin_phase_fmt, FixFormat(0, 0, 18))
+        # olo_fix_sin requires at least three fractional bits, narrower phases are zero padded
+        self.assertEqual(olo_fix_dds(FixFormat(0, 0, 1), self.OUT_FMT).sin_phase_fmt, FixFormat(0, 0, 3))
+        self.assertEqual(olo_fix_dds(FixFormat(0, 0, 3), self.OUT_FMT).sin_phase_fmt, FixFormat(0, 0, 3))
+
+    def test_narrow_phase_fmt(self):
+        # Phases with less than three fractional bits are exact multiples of 1/4 or 1/2 rotations
+        for m in [1, 2]:
+            dut = olo_fix_dds(FixFormat(0, 0, m), self.OUT_FMT)
+            n = 8
+            step = 2**-m
+            sin_val, cos_val = dut.process(np.full(n, step), np.zeros(n))
+            phase = np.arange(n) * step
+            np.testing.assert_allclose(sin_val, np.round(np.sin(2*np.pi*phase), 12)*dut.peak, atol=2**-self.OUT_FMT.F)
+            np.testing.assert_allclose(cos_val, np.round(np.cos(2*np.pi*phase), 12)*dut.peak, atol=2**-self.OUT_FMT.F)
 
     # -----------------------------------------------------------------------------------------------
     # Functionality
