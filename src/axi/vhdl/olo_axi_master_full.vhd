@@ -310,7 +310,7 @@ begin
                     v.AxiWrCmd_Addr   := std_logic_vector(alignedAddr(unsigned(CmdWr_Addr)));
                     v.WrShift         := byteOffset(unsigned(CmdWr_Addr));
                     v.AxiWrCmd_LowLat := CmdWr_LowLat;
-                    if CmdWr_Valid = '1' then
+                    if (r.CmdWr_Ready = '1') and (CmdWr_Valid = '1') then
                         v.CmdWr_Ready := '0';
                         v.WrCmdFsm    := Apply_s;
                         -- Size zero is not supported: discard the command and lock the interface until reset
@@ -480,7 +480,7 @@ begin
                     v.AxiRdCmd_LowLat := CmdRd_LowLat;
                     v.RdShift         := byteOffset(unsigned(CmdRd_Addr));
                     v.RdLowIdx        := to_unsigned(AxiBytes_c, v.RdLowIdx'length) - byteOffset(unsigned(CmdRd_Addr));
-                    if CmdRd_Valid = '1' then
+                    if (r.CmdRd_Ready = '1') and (CmdRd_Valid = '1') then
                         v.CmdRd_Ready := '0';
                         v.RdCmdFsm    := Apply_s;
                         -- Size zero is not supported: discard the command and lock the interface until reset
