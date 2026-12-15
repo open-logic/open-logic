@@ -418,6 +418,32 @@ begin
 
             end if;
 
+            if run("DropPacket-FifoFull-DropFirst") then
+                -- Fill the FIFO completely and drop a packet while it is full
+                pushPacket(net, Depth_c/2, 1);
+                pushPacket(net, Depth_c/2, 100);
+                pushPacket(net, 3, 200, dropAt => 0);
+                pushPacket(net, 3, 300);
+                -- Wait before read
+                wait for 1 us;
+                -- Check (stored packets must not be overwritten)
+                checkPacket(net, Depth_c/2, 1);
+                checkPacket(net, Depth_c/2, 100);
+                checkPacket(net, 3, 300);
+            end if;
+
+            if run("DropPacket-FifoFull-DropOnLastFreeWord") then
+                -- The dropped packet fills the FIFO completely and continues after the drop
+                pushPacket(net, Depth_c/2, 1);
+                pushPacket(net, Depth_c/2+4, 200, dropAt => Depth_c/2-1);
+                pushPacket(net, 3, 300);
+                -- Wait before read
+                wait for 1 us;
+                -- Check (stored packets must not be overwritten)
+                checkPacket(net, Depth_c/2, 1);
+                checkPacket(net, 3, 300);
+            end if;
+
             -- *** Repeat Packet Test (Output Side) ***
 
             if run("RepeatPacketMiddle") then
