@@ -518,6 +518,61 @@ begin
                 end if;
             end if;
 
+            -- *** Command applied during reset (must only be executed once, after the handshake) ***
+            if run("CommandDuringReset-Write") then
+                if ImplWrite_g then
+                    Addr_v := resize(x"0800", AxiAddrWidth_g);
+                    Data_v := resize(x"12", UserDataWidth_g);
+                    Rst    <= '1';
+                    expect_single_write(net, AxiSlave_c, axiWordAddr(Addr_v),
+                        dataAsVectorAligned(Addr_v, Data_v), strb => strbAsVectorAligned(Addr_v, 1));
+                    pushCommand(net, WrCmdMaster_c, Addr_v, 1);
+                    wait for 100 ns;
+                    wait until rising_edge(Clk);
+                    Rst    <= '0';
+                    -- Data is applied after reset (data accepted during reset is lost)
+                    pushWrData(net, Data_v);
+                    expectWrResponse(RespSuccess);
+
+                    -- No second execution of the command (a second execution would wait for data and consume the
+                    -- data of the next command)
+                    for i in 0 to 199 loop
+                        wait until rising_edge(Clk);
+                        check_equal(AxiMs.aw_valid, '0', "Write command executed twice");
+                    end loop;
+
+                    Addr_v := resize(x"0900", AxiAddrWidth_g);
+                    expect_single_write(net, AxiSlave_c, axiWordAddr(Addr_v),
+                        dataAsVectorAligned(Addr_v, Data_v), strb => strbAsVectorAligned(Addr_v, 1));
+                    pushCommand(net, WrCmdMaster_c, Addr_v, 1);
+                    pushWrData(net, Data_v);
+                    expectWrResponse(RespSuccess);
+
+                end if;
+            end if;
+
+            if run("CommandDuringReset-Read") then
+                if ImplRead_g then
+                    Addr_v := resize(x"0800", AxiAddrWidth_g);
+                    Data_v := resize(x"12", UserDataWidth_g);
+                    Rst    <= '1';
+                    push_single_read(net, AxiSlave_c, axiWordAddr(Addr_v), dataAsVectorAligned(Addr_v, Data_v));
+                    pushCommand(net, RdCmdMaster_c, Addr_v, 1);
+                    wait for 100 ns;
+                    wait until rising_edge(Clk);
+                    Rst    <= '0';
+                    expectRdResponse(RespSuccess);
+                    expectRdData(net, Data_v, beats => 1);
+
+                    -- No second execution of the command
+                    for i in 0 to 199 loop
+                        wait until rising_edge(Clk);
+                        check_equal(AxiMs.ar_valid, '0', "Read command executed twice");
+                    end loop;
+
+                end if;
+            end if;
+
             -- *** Burst Writes ***
             if run("BurstWrites") then
                 if ImplWrite_g then
