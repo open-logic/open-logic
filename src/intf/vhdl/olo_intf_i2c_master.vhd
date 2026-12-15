@@ -144,6 +144,7 @@ architecture rtl of olo_intf_i2c_master is
         ShReg          : std_logic_vector(8 downto 0);
         CmdTimeout     : std_logic;
         Status_CmdTo   : std_logic;
+        StopSeen       : std_logic;
     end record;
 
     signal r, r_next : TwoProcess_r;
@@ -165,14 +166,14 @@ begin
     p_comb : process (all) is
         variable v                     : TwoProcess_r;
         variable SdaRe_v, SdaFe_v      : std_logic;
+        variable SclFe_v               : std_logic;
         variable I2cStart_v, I2cStop_v : std_logic;
     begin
         -- *** hold variables stable ***
         v := r;
 
         -- *** Edge Detection ***
-        -- SclRe_v   := not r.SclLast and I2cScl_Sync;
-        -- SclFe_v   := r.SclLast and not I2cScl_Sync;
+        SclFe_v   := r.SclLast and not I2cScl_Sync;
         SdaRe_v   := not r.SdaLast and I2cSda_Sync;
         SdaFe_v   := r.SdaLast and not I2cSda_Sync;
         v.SclLast := I2cScl_Sync;
@@ -314,8 +315,8 @@ begin
                     v.ClkDivCnt      := to_unsigned(1, ClkDivBits_g);
                 end if;
 
-                -- Handle Arbitration (other master transmits start condition first)
-                if I2cSda_Sync = '0' then
+                -- Handle Arbitration (other master transmits start condition first or pulls SCL low)
+                if I2cSda_Sync = '0' or SclFe_v = '1' then
                     v.Fsm := ArbitLost_s;
                 end if;
 
@@ -323,12 +324,21 @@ begin
                 v.SdaOut := '1';
 
             when Start2_s =>
-                if r.QPeriodTick = '1' then
-                    v.Fsm        := WaitCmd_s;
-                    v.Resp_Valid := '1';
-                end if;
                 v.SclOut := '1';
                 v.SdaOut := '0';
+
+                -- Clock high ends by timing or by other master pulling down SCL
+                if r.QPeriodTick = '1' or SclFe_v = '1' then
+                    v.Fsm        := WaitCmd_s;
+                    v.Resp_Valid := '1';
+
+                    -- Clock synchronization: count the SCL low phase from the edge of the other master
+                    if SclFe_v = '1' then
+                        v.SclOut         := '0';
+                        v.QuartPeriodCnt := (others => '0');
+                        v.ClkDivCnt      := to_unsigned(1, ClkDivBits_g);
+                    end if;
+                end if;
 
             -- Wait for user command (in first half of SCL low phase)
 
@@ -474,17 +484,13 @@ begin
                 -- Receiving does not need arbitration since slave addresses are unique
                 end if;
 
-            when DataBit3_s =>
-                if r.QPeriodTick = '1' then
-                    -- Command Done after 9 bits (8 Data + 1 Ack)
-                    if r.BitCnt = 8 then
-                        v.Fsm        := WaitCmd_s;
-                        v.Resp_Valid := '1';
-                    -- Else goto next bit
-                    else
-                        v.Fsm := DataBit4_s;
-                    end if;
+                -- Handle Arbitration: another master ends the SCL high phase before the bit was sampled. This
+                -- master cannot follow (bit not sampled yet), hence it backs off.
+                if SclFe_v = '1' then
+                    v.Fsm := ArbitLost_s;
                 end if;
+
+            when DataBit3_s =>
                 v.SclOut := '1';
 
                 -- Handle Arbitration for Sending (only databits, not ack)
@@ -493,6 +499,25 @@ begin
                         v.Fsm := ArbitLost_s;
                     end if;
                 -- Receiving does not need arbitration since slave addresses are unique
+                end if;
+
+                -- Clock high ends by timing or by other master pulling down SCL
+                if (r.QPeriodTick = '1' or SclFe_v = '1') and v.Fsm /= ArbitLost_s then
+                    -- Command Done after 9 bits (8 Data + 1 Ack)
+                    if r.BitCnt = 8 then
+                        v.Fsm        := WaitCmd_s;
+                        v.Resp_Valid := '1';
+                    -- Else goto next bit
+                    else
+                        v.Fsm := DataBit4_s;
+                    end if;
+
+                    -- Clock synchronization: count the SCL low phase from the edge of the other master
+                    if SclFe_v = '1' then
+                        v.SclOut         := '0';
+                        v.QuartPeriodCnt := (others => '0');
+                        v.ClkDivCnt      := to_unsigned(1, ClkDivBits_g);
+                    end if;
                 end if;
 
             when DataBit4_s =>
@@ -521,8 +546,9 @@ begin
                 if r.QPeriodTick = '1' then
                     v.Fsm := Stop3_s;
                 end if;
-                v.SclOut := '1';
-                v.SdaOut := '0';
+                v.StopSeen := '0';
+                v.SclOut   := '1';
+                v.SdaOut   := '0';
 
                 -- Handle Clock Stretching (slave keeps SCL low)
                 if I2cScl_Sync = '0' then
@@ -530,10 +556,21 @@ begin
                     v.ClkDivCnt      := to_unsigned(1, ClkDivBits_g);
                 end if;
 
+                -- Handle Arbitration (another master pulls SCL low)
+                if SclFe_v = '1' then
+                    v.Fsm := ArbitLost_s;
+                end if;
+
             when Stop3_s =>
-                if r.QPeriodTick = '1' then
-                    -- Handle Arbitration
-                    if I2cSda_Sync = '0' then
+                -- A stop condition detected on the bus means the stop was successful (even if another master
+                -- pulls SDA low for its start condition before the end of the quarter period)
+                if I2cStop_v = '1' then
+                    v.StopSeen := '1';
+                end if;
+                if r.QPeriodTick = '1' or (SclFe_v = '1' and r.StopSeen = '0' and I2cStop_v = '0') then
+                    -- Handle Arbitration (SDA kept low or SCL pulled low by another master before the stop
+                    -- condition was seen)
+                    if (I2cSda_Sync = '0' or SclFe_v = '1') and r.StopSeen = '0' and I2cStop_v = '0' then
                         v.Fsm := ArbitLost_s;
                     -- Else the STOP was successful
                     else
