@@ -8,7 +8,6 @@
 # ---------------------------------------------------------------------------------------------------
 from en_cl_fix_pkg import *
 import numpy as np
-import math
 
 from .olo_fix_sin import olo_fix_sin
 
@@ -119,20 +118,14 @@ class olo_fix_dds:
         integers with the LSB of phase_fmt, wrapped to one rotation.
         """
         data = np.atleast_1d(np.asarray(data))
-        if data.dtype == object:
-            ints = data % 2**self.phase_fmt.F
+        if cl_fix_is_wide(self.phase_fmt):
+            # Wide formats are represented as integers already. cl_fix_from_real() cannot wrap, hence % 1.0.
+            if data.dtype != object:
+                data = cl_fix_from_real(data % 1.0, self.phase_fmt, FixSaturate.Sat_s)
+            ints = cl_fix_resize(data, self.phase_fmt, self.phase_fmt)
         else:
-            # Truncation like cl_fix_resize(), wrapping to one rotation
-            data = data.astype(float)
-            if self._int_type is np.uint64:
-                # All steps are exact: scaling by a power of two, floor and fmod (|rem| < 2^F <= 2^64). Negative
-                # remainders are wrapped in uint64 arithmetic (modulo 2^64, a multiple of 2^F).
-                rem = np.fmod(np.floor(data * 2.0**self.phase_fmt.F), 2.0**self.phase_fmt.F)
-                mag = np.abs(rem).astype(np.uint64)
-                with np.errstate(over='ignore'):
-                    return np.where(rem < 0, np.uint64(0) - mag, mag) & np.uint64(2**self.phase_fmt.F - 1)
-            ints = np.array([math.floor(v * 2.0**self.phase_fmt.F) % 2**self.phase_fmt.F for v in data], dtype=object)
-        return ints.astype(self._int_type)
+            ints = cl_fix_to_integer(cl_fix_resize(data, self.phase_fmt, self.phase_fmt), self.phase_fmt)
+        return np.asarray(ints).astype(self._int_type)
 
     def process(self, phase_step, phase_offset):
         """
