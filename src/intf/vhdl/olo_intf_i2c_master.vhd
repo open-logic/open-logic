@@ -324,21 +324,20 @@ begin
                 v.SdaOut := '1';
 
             when Start2_s =>
-                if r.QPeriodTick = '1' then
-                    v.Fsm        := WaitCmd_s;
-                    v.Resp_Valid := '1';
-                end if;
                 v.SclOut := '1';
                 v.SdaOut := '0';
 
-                -- Clock synchronization: another master that started at the same time pulls SCL low first. The
-                -- start condition is complete, continue with the SCL low phase (counted from this edge).
-                if SclFe_v = '1' then
-                    v.Fsm            := WaitCmd_s;
-                    v.Resp_Valid     := '1';
-                    v.SclOut         := '0';
-                    v.QuartPeriodCnt := (others => '0');
-                    v.ClkDivCnt      := to_unsigned(1, ClkDivBits_g);
+                -- Clock high ends by timing or by other master pulling down SCL
+                if r.QPeriodTick = '1' or SclFe_v = '1' then
+                    v.Fsm        := WaitCmd_s;
+                    v.Resp_Valid := '1';
+
+                    -- Clock synchronization: count the SCL low phase from the edge of the other master
+                    if SclFe_v = '1' then
+                        v.SclOut         := '0';
+                        v.QuartPeriodCnt := (others => '0');
+                        v.ClkDivCnt      := to_unsigned(1, ClkDivBits_g);
+                    end if;
                 end if;
 
             -- Wait for user command (in first half of SCL low phase)
@@ -492,16 +491,6 @@ begin
                 end if;
 
             when DataBit3_s =>
-                if r.QPeriodTick = '1' then
-                    -- Command Done after 9 bits (8 Data + 1 Ack)
-                    if r.BitCnt = 8 then
-                        v.Fsm        := WaitCmd_s;
-                        v.Resp_Valid := '1';
-                    -- Else goto next bit
-                    else
-                        v.Fsm := DataBit4_s;
-                    end if;
-                end if;
                 v.SclOut := '1';
 
                 -- Handle Arbitration for Sending (only databits, not ack)
@@ -512,17 +501,22 @@ begin
                 -- Receiving does not need arbitration since slave addresses are unique
                 end if;
 
-                -- Clock synchronization: another master ends the SCL high phase after the bit was sampled. End
-                -- the high phase as well and count the SCL low phase from this edge.
-                if SclFe_v = '1' and v.Fsm /= ArbitLost_s then
-                    v.SclOut         := '0';
-                    v.QuartPeriodCnt := (others => '0');
-                    v.ClkDivCnt      := to_unsigned(1, ClkDivBits_g);
+                -- Clock high ends by timing or by other master pulling down SCL
+                if (r.QPeriodTick = '1' or SclFe_v = '1') and v.Fsm /= ArbitLost_s then
+                    -- Command Done after 9 bits (8 Data + 1 Ack)
                     if r.BitCnt = 8 then
                         v.Fsm        := WaitCmd_s;
                         v.Resp_Valid := '1';
+                    -- Else goto next bit
                     else
                         v.Fsm := DataBit4_s;
+                    end if;
+
+                    -- Clock synchronization: count the SCL low phase from the edge of the other master
+                    if SclFe_v = '1' then
+                        v.SclOut         := '0';
+                        v.QuartPeriodCnt := (others => '0');
+                        v.ClkDivCnt      := to_unsigned(1, ClkDivBits_g);
                     end if;
                 end if;
 

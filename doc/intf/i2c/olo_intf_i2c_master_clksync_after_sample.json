@@ -1,21 +1,23 @@
 {
   "signal": [
     {
-      "name": "SCL this master",
-      "wave": "0...1..0...1..0."
+      "name": "SCL other master",
+      "wave": "0..1...0....1.....0...",
+      "node": ".......A..........C..."
     },
     {
-      "name": "SCL other master",
-      "wave": "0...1..0..1...0."
+      "name": "SCL this master",
+      "wave": "0..1....0.....1....0..",
+      "node": "........B..........D.."
     },
     {},
     {
       "name": "SCL bus",
-      "wave": "0...1..0...1..0."
+      "wave": "0..1...0......1...0..."
     },
     {
       "name": "SDA bus",
-      "wave": "x.=......=......",
+      "wave": "x=.........=..........",
       "data": [
         "Bit 7",
         "Bit 6"
@@ -24,8 +26,12 @@
     {},
     {
       "name": "Sample point",
-      "wave": "0.....10.....10."
+      "wave": "0.....10.........10..."
     }
+  ],
+  "edge": [
+    "A|->B",
+    "C|->D"
   ],
   "config": {
     "hscale": 1

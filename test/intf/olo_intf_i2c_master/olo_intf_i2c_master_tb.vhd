@@ -59,8 +59,8 @@ architecture sim of olo_intf_i2c_master_tb is
     constant Clk_Frequency_c : real := 1.0e6*16.0;
     constant Clk_Period_c    : time := (1 sec) / Clk_Frequency_c;
 
-    -- Mode of the faster master interfering with the SCL high phase of the DUT
-    type IntfMode_t is (IntfOff_s, IntfBeforeSample_s, IntfAfterSample_s);
+    -- Mode of the faster master interfering with the SCL high phase or the start condition of the DUT
+    type IntfMode_t is (IntfOff_s, IntfBeforeSample_s, IntfAfterSample_s, IntfStart_s);
 
     -----------------------------------------------------------------------------------------------
     -- Interface Signals
@@ -90,7 +90,7 @@ architecture sim of olo_intf_i2c_master_tb is
     signal I2c_Sda        : std_logic := 'Z';
     -- Other master generating a start condition shortly after a stop condition
     signal OtherStartEna  : boolean := false;
-    -- Faster master interfering with the SCL high phase of the DUT
+    -- Faster master interfering with the SCL high phase or the start condition of the DUT
     signal IntfMode       : IntfMode_t := IntfOff_s;
     signal IntfScl        : std_logic  := 'Z';
     signal IntfSda        : std_logic  := 'Z';
@@ -712,6 +712,31 @@ begin
                 end if;
             end if;
 
+            if run("MultiMaster-FasterMasterStart") then
+                -- Another (faster) master generates a start condition at the same time and pulls SCL low before
+                -- the start condition hold time of the DUT is over. The DUT must synchronize its clock (continue
+                -- with the SCL low phase) and complete the transfer.
+                if Scl_Period_c >= 2.5 us then
+                    -- I2C Slave
+                    i2c_expect_start(net, I2cSlave_c, msg => "start slave");
+                    i2c_expect_rx_byte(net, I2cSlave_c, 16#42#, msg => "data slave");
+                    i2c_expect_stop(net, I2cSlave_c, msg => "stop slave");
+                    IntfMode <= IntfStart_s;
+                    -- Commands
+                    pushCommand(I2cCmd_Start_c);
+                    pushCommand(I2cCmd_Send_c, true, X"42", true);
+                    pushCommand(I2cCmd_Stop_c);
+                    -- Check responses (blocking)
+                    checkResp(I2cCmd_Start_c);
+                    checkResp(I2cCmd_Send_c, Ack => '1');
+                    checkResp(I2cCmd_Stop_c);
+                    -- 8 data bits + 1 ACK bit + SCL going high for the STOP condition, no additional clock pulses
+                    check_equal(SclPulses, 10, "Number of SCL pulses");
+                    wait_for_value_stdl(Status_BusBusy, '0', 10*Scl_Period_c, "Status_BusBusy 0");
+                    IntfMode <= IntfOff_s;
+                end if;
+            end if;
+
             -- *** Test Bus Busy Timeout ***
             if run("BusBusyTimeout") then
                 -- I2C Slave
@@ -739,12 +764,13 @@ begin
     end process;
 
     -----------------------------------------------------------------------------------------------
-    -- Faster master interfering with the SCL high phase of the DUT
+    -- Faster master interfering with the SCL high phase or the start condition of the DUT
     -----------------------------------------------------------------------------------------------
     I2c_Scl <= IntfScl;
     I2c_Sda <= IntfSda;
 
     p_intf_master : process is
+        variable SclFall_v : time;
     begin
         wait until IntfMode /= IntfOff_s;
         SclPulses <= 0;
@@ -763,15 +789,32 @@ begin
             IntfSda <= 'Z';
         else
 
-            -- End the SCL high phase of each bit after the DUT sampled, with a short SCL low phase
-            for i in 0 to 8 loop
+            if IntfMode = IntfStart_s then
+                -- End the start condition before the DUT does, with a short SCL low phase. SCL is released before
+                -- the start condition hold time of the DUT (0.25 periods) is over.
+                wait for Scl_Period_c * 0.05;
+                IntfScl   <= '0';
+                SclFall_v := now;
+                wait for Scl_Period_c * 0.15;
+                IntfScl   <= 'Z';
+                -- The DUT counts its SCL low phase from the falling edge (plus synchronization delay)
                 wait until rising_edge(I2c_Scl);
                 SclPulses <= SclPulses + 1;
-                wait for Scl_Period_c * 0.35;
-                IntfScl   <= '0';
-                wait for Scl_Period_c * 0.1;
-                IntfScl   <= 'Z';
-            end loop;
+                check(now - SclFall_v >= Scl_Period_c * 0.5, "SCL low phase after start too short");
+                check(now - SclFall_v <= Scl_Period_c * 0.75, "SCL low phase after start too long");
+            else
+
+                -- End the SCL high phase of each bit after the DUT sampled, with a short SCL low phase
+                for i in 0 to 8 loop
+                    wait until rising_edge(I2c_Scl);
+                    SclPulses <= SclPulses + 1;
+                    wait for Scl_Period_c * 0.35;
+                    IntfScl   <= '0';
+                    wait for Scl_Period_c * 0.1;
+                    IntfScl   <= 'Z';
+                end loop;
+
+            end if;
 
             -- Count remaining pulses
             while IntfMode /= IntfOff_s loop
