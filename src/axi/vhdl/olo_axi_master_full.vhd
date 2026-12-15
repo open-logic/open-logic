@@ -136,10 +136,10 @@ architecture rtl of olo_axi_master_full is
     constant AxiSizeBits_c : positive := max(UserTransactionSizeBits_g - log2(AxiBytes_c) + 1, 2);
 
     -- *** Type ***
-    type WriteCmdFsm_t is (Idle_s, Apply_s);
+    type WriteCmdFsm_t is (Idle_s, Apply_s, Locked_s);
     type WriteWconvFsm_t is (Idle_s, Transfer_s);
     type WriteAlignFsm_t is (Idle_s, Transfer_s, Last_s);
-    type ReadCmdFsm_t is (Idle_s, Apply_s, WaitDataFsm_s);
+    type ReadCmdFsm_t is (Idle_s, Apply_s, WaitDataFsm_s, Locked_s);
     type ReadDataFsm_t is (Idle_s, Transfer_s, Wait_s);
 
     -- *** Functions ***
@@ -258,6 +258,26 @@ begin
         report errorMessage(EntityName_c, "UserTransactionSizeBits_g must be smaller than AxiAddrWidth_g-1, see documentation")
         severity failure;
 
+    -- *** Runtime Assertions ***
+    -- synthesis translate_off
+    p_assert : process (Clk) is
+    begin
+        if rising_edge(Clk) then
+            if ImplWrite_g and CmdWr_Valid = '1' and r.CmdWr_Ready = '1' then
+                assert unsigned(CmdWr_Size) /= 0
+                    report errorMessage(EntityName_c, "CmdWr_Size = 0 is not supported (must be >= 1), write command interface locked until reset")
+                    severity error;
+            end if;
+            if ImplRead_g and CmdRd_Valid = '1' and r.CmdRd_Ready = '1' then
+                assert unsigned(CmdRd_Size) /= 0
+                    report errorMessage(EntityName_c, "CmdRd_Size = 0 is not supported (must be >= 1), read command interface locked until reset")
+                    severity error;
+            end if;
+        end if;
+    end process;
+
+    -- synthesis translate_on
+
     -- *** Combinatorial Process ***
     p_comb : process (all) is
         variable v              : TwoProcess_r;
@@ -293,7 +313,14 @@ begin
                     if CmdWr_Valid = '1' then
                         v.CmdWr_Ready := '0';
                         v.WrCmdFsm    := Apply_s;
+                        -- Size zero is not supported: discard the command and lock the interface until reset
+                        if unsigned(CmdWr_Size) = 0 then
+                            v.WrCmdFsm := Locked_s;
+                        end if;
                     end if;
+
+                when Locked_s =>
+                    v.CmdWr_Ready := '0';
 
                 when Apply_s =>
                     if (AxiWrCmd_Rdy = '1') and (r.WrWconvFsm = Idle_s) and (r.WrAlignFsm = Idle_s) then
@@ -456,7 +483,14 @@ begin
                     if CmdRd_Valid = '1' then
                         v.CmdRd_Ready := '0';
                         v.RdCmdFsm    := Apply_s;
+                        -- Size zero is not supported: discard the command and lock the interface until reset
+                        if unsigned(CmdRd_Size) = 0 then
+                            v.RdCmdFsm := Locked_s;
+                        end if;
                     end if;
+
+                when Locked_s =>
+                    v.CmdRd_Ready := '0';
 
                 -- Send AXI command when core is ready
                 when Apply_s =>

@@ -43,6 +43,20 @@ in the name of the entity.
 
 Read and write logic are fully independent. Reads and writes can happen at the same time.
 
+### Transfers of Size Zero
+
+A transfer size of zero is not supported (_CmdWr_Size_ and _CmdRd_Size_ must be >= 1). If a command with size zero is
+applied anyway, the behavior is defined as follows:
+
+- The command is accepted (handshake completes) but discarded: no AXI transaction is executed and no response
+  (_Wr_Done_/_Wr_Error_ or _Rd_Done_/_Rd_Error_) is generated for it.
+- The affected command interface is locked: _CmdWr_Ready_ (respectively _CmdRd_Ready_) stays low until _Rst_ is
+  asserted. The other command interface is not affected.
+- Commands accepted before are completed normally.
+
+In simulation an error is reported when a command with size zero is accepted. In hardware, a command interface whose
+ready signal is stuck low is the indication for this situation.
+
 There is no required timing relationship between command and data signals. So for writes the user can provide write data
 before, after or together with the command.
 
@@ -99,7 +113,7 @@ transaction. If some application or tool require these signals, the user should 
 | Name         | In/Out | Length                      | Default | Description                                                  |
 | :----------- | :----- | :-------------------------- | ------- | :----------------------------------------------------------- |
 | CmdWr_Addr   | in     | _AxiAddrWidth_g_            | 0       | Address to start writing at (must be aligned)                |
-| CmdWr_Size   | in     | _UserTransactionSizeBits_g_ | 0       | Number of beats in the transfer.<br />The number may exceed _AxiMaxBeats_g_ and 4k boundaries. Transfers are splitted by the _olo_axi_master_simple_ automatically. |
+| CmdWr_Size   | in     | _UserTransactionSizeBits_g_ | 0       | Number of beats in the transfer.<br />Must be >= 1, see [Transfers of Size Zero](#transfers-of-size-zero).<br />The number may exceed _AxiMaxBeats_g_ and 4k boundaries. Transfers are splitted by the _olo_axi_master_simple_ automatically. |
 | CmdWr_LowLat | in     | 1                           | '0'     | **'1'** \--\> Low latency mode, **'0'** \--\> High latency mode |
 | CmdWr_Valid  | in     | 1                           | '0'     | AXI-S handshaking signal for _CmdWr_                         |
 | CmdWr_Ready  | out    | 1                           | -       | AXI-S handshaking signal for _CmdWr_                         |
@@ -118,7 +132,7 @@ transaction. If some application or tool require these signals, the user should 
 | Name         | In/Out | Length                      | Default | Description                                                  |
 | :----------- | :----- | :-------------------------- | ------- | :----------------------------------------------------------- |
 | CmdRd_Addr   | in     | _AxiAddrWidth_g_            | 0       | Address to start reading at (must be aligned)                |
-| CmdRd_Size   | in     | _UserTransactionSizeBits_g_ | 0       | Number of beats in the transfer<br />The number may exceed _AxiMaxBeats_g_ and 4k boundaries. Transfers are splitted by the _olo_axi_master_simple_ automatically. |
+| CmdRd_Size   | in     | _UserTransactionSizeBits_g_ | 0       | Number of beats in the transfer.<br />Must be >= 1, see [Transfers of Size Zero](#transfers-of-size-zero).<br />The number may exceed _AxiMaxBeats_g_ and 4k boundaries. Transfers are splitted by the _olo_axi_master_simple_ automatically. |
 | CmdRd_LowLat | in     | 1                           | '0'     | **'1'** \--\> Low latency mode, **'0'** \--\> High latency mode |
 | CmdRd_Valid  | in     | 1                           | '0'     | AXI-S handshaking signal for _CmdRd_                         |
 | CmdRd_Ready  | out    | 1                           | -       | AXI-S handshaking signal for _CmdRd_                         |
