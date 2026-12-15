@@ -6,6 +6,7 @@ from vunit import VUnit, VUnitCLI
 from glob import glob
 import os
 import logging
+import subprocess
 
 # Import open-logic test configurations
 # .. they are in separate files to keep the size of run.py in range
@@ -212,6 +213,13 @@ if args.coverage:
     def post_run(results):
         if simulator == 'modelsim':
             results.merge_coverage(file_name=args.coverage_file)
+            # Keep branch and statement coverage only. The "+cover=bs" flags are not sufficient: They only add to the
+            # defaults in modelsim.ini (which may enable more metrics) and VUnit always saves assertion coverage.
+            filtered_file = f"{args.coverage_file}_filtered"
+            subprocess.run(["vsim", "-c", "-viewcov", args.coverage_file,
+                            "-do", f"coverage save -code bs {{{filtered_file}}}; quit -f"],
+                           stdout=subprocess.DEVNULL, check=True)
+            os.replace(filtered_file, args.coverage_file)
         if simulator == 'nvc':
             results.merge_coverage(file_name='coverage_data')
             os.system('nvc --cover-report --per-file --output nvc_coverage coverage_data.ncdb > nvc_coverage.txt 2>&1')
