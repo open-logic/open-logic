@@ -1,0 +1,34 @@
+{
+  "signal": [
+    {
+      "name": "SCL this master",
+      "wave": "0...1..........."
+    },
+    {
+      "name": "SCL other master",
+      "wave": "0...10..1.0.1.0."
+    },
+    {},
+    {
+      "name": "SCL bus",
+      "wave": "0...10..1.0.1.0."
+    },
+    {
+      "name": "SDA bus",
+      "wave": "x.=.....=...=...",
+      "data": [
+        "Bit 7",
+        "Bit 6",
+        "Bit 5"
+      ]
+    },
+    {},
+    {
+      "name": "Resp_ArbLost",
+      "wave": "0.....10........"
+    }
+  ],
+  "config": {
+    "hscale": 1
+  }
+}
