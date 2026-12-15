@@ -192,8 +192,14 @@ begin
             -- Packet Active
             v.WrPacketActive := '1';
 
-            -- Handle FIFO becomes Full
-            if r.WrAddr = r.RdPacketStart-1 then
+            -- Handle packet drop on sample
+            if In_Drop = '1' then
+                InDrop_v    := '1';
+                v.DropLatch := '1';
+            end if;
+
+            -- Handle FIFO becomes Full (samples of dropped packets do not occupy any space)
+            if r.WrAddr = r.RdPacketStart-1 and InDrop_v = '0' then
                 v.Full := '1';
             end if;
 
@@ -202,12 +208,6 @@ begin
                 v.WrAddr := (others => '0');
             else
                 v.WrAddr := r.WrAddr + 1;
-            end if;
-
-            -- Handle packet drop on sample
-            if In_Drop = '1' then
-                InDrop_v    := '1';
-                v.DropLatch := '1';
             end if;
 
             -- Detect packets larger than allowed
@@ -241,15 +241,13 @@ begin
 
         end if;
 
-        -- Avoid blocking due to Full detection for oversized packets (but stay full if the FIFO is full
-        -- with completely written packets)
+        -- Free space occupied by dropped packets
         if r.DropLatch = '1' then
             v.WrAddr := r.WrPacketStart;
-            if r.WrPacketStart = r.RdPacketStart then
-                v.Full := '1';
-            else
-                v.Full := '0';
-            end if;
+        -- When starting to drop a packet with samples already accepted, Full can only be caused by the dropped packet
+        -- itself. If Full is caused by completely written packets, no samples were accepted and Full stays set.
+        elsif v.DropLatch = '1' and v.WrPacketActive = '1' then
+            v.Full := '0';
         end if;
 
         -- Output
