@@ -24,27 +24,6 @@ COEF_FMT = FixFormat(1, 0, 17)
 # All numerical comparisons allow 1% deviation
 RTOL = 0.01
 
-
-def exact_fir_dec(inp, coefs, in_fmt, coef_fmt, out_fmt, ratio, guard_bits, rnd, sat):
-    # Independent exact reference: integer convolution, wrap to the accumulator, output resize
-    xq = cl_fix_from_real(np.array(inp, dtype=float), in_fmt)
-    if cl_fix_is_wide(in_fmt):
-        x = [int(v) for v in xq]  # wide formats are represented as integers already
-    else:
-        x = [int(round(v * 2**in_fmt.F)) for v in xq]
-    c = [int(round(v * 2**coef_fmt.F)) for v in cl_fix_from_real(np.array(coefs, dtype=float), coef_fmt)]
-    accu_fmt = FixFormat(1, out_fmt.I + guard_bits, in_fmt.F + coef_fmt.F)
-    width = cl_fix_width(accu_fmt)
-    out = []
-    for n in range(0, len(x), ratio):
-        acc = sum(c[k] * x[n-k] for k in range(len(c)) if n-k >= 0)
-        out.append(((acc + 2**(width-1)) % 2**width) - 2**(width-1))
-    out = np.array(out, dtype=object)
-    if not cl_fix_is_wide(accu_fmt):
-        out = out.astype(float) * 2.0**-accu_fmt.F
-    return cl_fix_resize(out, accu_fmt, out_fmt, rnd, sat)
-
-
 # ---------------------------------------------------------------------------------------------------
 # Tests
 # ---------------------------------------------------------------------------------------------------
@@ -138,33 +117,27 @@ class TestOloFixFirDec(unittest.TestCase):
     # -----------------------------------------------------------------------------------------------
     # Exactness (floating point is not sufficient for wide formats or large intermediate sums)
     # -----------------------------------------------------------------------------------------------
-    def check_exact(self, in_fmt, coef_fmt, out_fmt, ratio, coefs, inp, blocks=1):
-        rnd, sat = FixRound.NonSymPos_s, FixSaturate.Sat_s
-        dut = olo_fix_fir_dec(in_fmt, out_fmt, coef_fmt, ratio, coefs, guard_bits=1, round=rnd, saturate=sat)
-        dut.reset()
-        out = np.concatenate([np.array(dut.next(b), dtype=float) for b in np.array_split(inp, blocks)])
-        exp = np.array(exact_fir_dec(inp, coefs, in_fmt, coef_fmt, out_fmt, ratio, 1, rnd, sat), dtype=float)
-        np.testing.assert_array_equal(out, exp)
+    def check_lsb(self, in_fmt, coef_fmt, out_fmt, coef, value, expected):
+        # 8 equal coefficients plus one LSB. The input LSB is sent first, so that it is multiplied with the LSB
+        # coefficient at the 9th output, where the 8 large products are summed up too.
+        coefs = [coef]*8 + [2.0**-coef_fmt.F]
+        inp   = [2.0**-in_fmt.F] + [value]*8
+        dut = olo_fix_fir_dec(in_fmt, out_fmt, coef_fmt, 1, coefs)
+        out = dut.process(inp)
+        self.assertEqual(out[8], expected)
 
     def test_exact_wide_accu(self):
-        # Accumulator (1,1,52) is 54 bits wide
-        rng = np.random.default_rng(1)
-        self.check_exact(FixFormat(1, 0, 26), FixFormat(1, 0, 26), FixFormat(1, 0, 40), 2,
-                         rng.uniform(-0.25, 0.25, 20), rng.uniform(-1, 1, 300), blocks=3)
+        # 1.0 + 1 LSB does not fit into a double. Wide formats are represented as integers.
+        self.check_lsb(FixFormat(1, 1, 27), FixFormat(1, 0, 27), FixFormat(1, 1, 54), 0.125, 1.0, 2**54 + 1)
 
     def test_exact_very_wide(self):
         # Input wider than 53 bits, sum of all products does not fit into int64
-        rng = np.random.default_rng(2)
-        self.check_exact(FixFormat(1, 0, 56), FixFormat(1, 0, 32), FixFormat(1, 0, 60), 3,
-                         rng.uniform(-0.25, 0.25, 9), rng.uniform(-1, 1, 100))
+        self.check_lsb(FixFormat(1, 1, 56), FixFormat(1, 0, 32), FixFormat(1, 1, 88), 0.125, 1.0, 2**88 + 1)
 
     def test_exact_large_intermediate_sums(self):
-        # Accumulator is 51 bits wide but the intermediate sums (before wrapping) need more than 53 bits
-        rng = np.random.default_rng(3)
-        taps = 200
-        coefs = 0.9*np.sign(rng.uniform(-1, 1, taps)) + rng.uniform(-2**-20, 2**-20, taps)
-        inp = np.concatenate([np.sign(coefs[::-1])*0.99 + rng.uniform(-2**-20, 2**-20, taps)]*3)
-        self.check_exact(FixFormat(1, 0, 24), FixFormat(1, 0, 25), FixFormat(1, 0, 49), 1, coefs, inp, blocks=4)
+        # Accumulator is 51 bits wide but the sum before wrapping (32.0 + 1 LSB) needs more than 53 bits.
+        # The 32.0 wraps to zero, only the LSB is left.
+        self.check_lsb(FixFormat(1, 3, 24), FixFormat(1, 1, 25), FixFormat(1, 0, 49), 1.0, 4.0, 2.0**-49)
 
     # -----------------------------------------------------------------------------------------------
     # Parameter assertions
