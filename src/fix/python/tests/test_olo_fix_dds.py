@@ -114,21 +114,27 @@ class TestOloFixDds(unittest.TestCase):
         np.testing.assert_array_equal(sin_a, sin_ref[:5])
         np.testing.assert_array_equal(sin_b, sin_ref[:5])
 
-    def test_accumulator_headroom(self):
-        # F + bit_length(N) must not exceed 64 bits, otherwise an error is raised
-        fmt = FixFormat(0, 0, 48)
-        dut = olo_fix_dds(fmt, self.OUT_FMT)
-        n_ok = 2**16 - 1
-        n_bad = 2**16
-        step = np.full(n_ok, 1.0 - 2**-48)
-        sin_val, _ = dut.process(step, np.zeros(n_ok))
-        self.assertEqual(len(sin_val), n_ok)
-        with self.assertRaises(ValueError):
-            dut.process(np.zeros(n_bad), np.zeros(n_bad))
-        # Chunked processing works for arbitrary length (next() keeps the state)
-        sin_a, _ = dut.process(np.full(n_ok, 0.1), np.zeros(n_ok))
-        sin_b, _ = olo_fix_dds(fmt, self.OUT_FMT).process(np.full(n_ok, 0.1), np.zeros(n_ok))
-        np.testing.assert_array_equal(sin_a, sin_b)
+    def test_long_input(self):
+        # Any number of samples per call (the accumulation is exact modulo 2^F, also when the sum of all steps
+        # exceeds 64 bits). Compare against chunked processing and the exact accumulator state.
+        n = 2**16
+        for m in [48, 53, 64, 80]:
+            fmt = FixFormat(0, 0, m)
+            step = 1.0 - 2.0**-48
+            dut = olo_fix_dds(fmt, self.OUT_FMT)
+            sin_all, cos_all = dut.process(np.full(n, step), np.zeros(n))
+            self.assertEqual(int(dut._accu), (n * int(step * 2**m)) % 2**m)
+            dut.reset()
+            chunks = [dut.next(np.full(n // 4, step), np.zeros(n // 4)) for _ in range(4)]
+            np.testing.assert_array_equal(np.concatenate([c[0] for c in chunks]), sin_all)
+            np.testing.assert_array_equal(np.concatenate([c[1] for c in chunks]), cos_all)
+
+    def test_input_wrapping(self):
+        # Inputs are truncated to the phase format and wrapped to one rotation (exact also for tiny negative values)
+        for m in [32, 64, 80]:
+            dut = olo_fix_dds(FixFormat(0, 0, m), self.OUT_FMT)
+            dut.process([-2.0**-80, 1.25, -0.75], [0.0, 0.0, 0.0])
+            self.assertEqual(int(dut._accu), (2**m - 1 + 2**(m - 2) + 2**(m - 2)) % 2**m)
 
     def test_next_vs_process(self):
         # next() continues with the accumulator state, process() restarts
@@ -141,6 +147,33 @@ class TestOloFixDds(unittest.TestCase):
         np.testing.assert_array_equal(np.concatenate((sin_a, sin_b)), sin_all)
         sin_again, _ = dut.process(steps, offsets)
         np.testing.assert_array_equal(sin_again, sin_all)
+
+    def test_wide_phase_fmt(self):
+        # Phase formats wider than 53 bits: steps/offsets with only 32 fractional bits must give the same
+        # results as a 32 bit accumulator (also for chunked processing and wrapping)
+        rng = np.random.default_rng(0)
+        steps = np.floor(rng.uniform(0.0, 1.0, 300) * 2**32) / 2**32
+        offsets = np.floor(rng.uniform(0.0, 1.0, 300) * 2**32) / 2**32
+        sin_exp, cos_exp = olo_fix_dds(FixFormat(0, 0, 32), self.OUT_FMT).process(steps, offsets)
+        for m in [54, 64, 80]:
+            dut = olo_fix_dds(FixFormat(0, 0, m), self.OUT_FMT)
+            dut.reset()
+            sin_a, cos_a = dut.next(steps[:100], offsets[:100])
+            sin_b, cos_b = dut.next(steps[100:], offsets[100:])
+            np.testing.assert_array_equal(np.concatenate((sin_a, sin_b)), sin_exp)
+            np.testing.assert_array_equal(np.concatenate((cos_a, cos_b)), cos_exp)
+
+    def test_wide_phase_fmt_integer_input(self):
+        # Wide formats also accept the arbitrary-precision integer representation of en_cl_fix
+        fmt = FixFormat(0, 0, 64)
+        steps = cl_fix_from_real(np.array([0.25, 0.25, 0.25]), fmt)
+        offsets = cl_fix_from_real(np.array([0.0, 0.0, 0.0]), fmt)
+        dut = olo_fix_dds(fmt, self.OUT_FMT)
+        sin_val, cos_val = dut.process(steps, offsets)
+        np.testing.assert_array_equal(sin_val, [0.0, dut.peak, 0.0])
+        np.testing.assert_array_equal(cos_val, [dut.peak, 0.0, -dut.peak])
+        with self.assertRaises(ValueError):
+            dut.process(steps, offsets[:2])
 
     def test_scalar_input(self):
         dut = olo_fix_dds(self.PHASE_FMT, self.OUT_FMT)
