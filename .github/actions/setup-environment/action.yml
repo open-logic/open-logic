@@ -13,6 +13,10 @@ inputs:
     description: 'Install NVC (true/false)'
     required: false
     default: 'false'
+  oss_cad_suite:
+    description: 'Install OSS CAD Suite for formal verification (true/false)'
+    required: false
+    default: 'false'
 
 runs:
   using: 'composite'
@@ -49,3 +53,15 @@ runs:
         sudo apt-get update
         sudo apt-get install -y --no-install-recommends /tmp/nvc.deb
         nvc --version
+    #Setup OSS CAD Suite (pinned dated release, only bin/ is added to the PATH to keep the runners python)
+    - name: Install OSS CAD Suite
+      if: inputs.oss_cad_suite == 'true'
+      shell: bash
+      run: |
+        OSS_CAD_SUITE_DATE=2026-12-17
+        wget -q https://github.com/YosysHQ/oss-cad-suite-build/releases/download/${OSS_CAD_SUITE_DATE}/oss-cad-suite-linux-x64-${OSS_CAD_SUITE_DATE//-/}.tgz -O /tmp/oss-cad-suite.tgz
+        tar xzf /tmp/oss-cad-suite.tgz -C ~
+        rm /tmp/oss-cad-suite.tgz
+        ~/oss-cad-suite/bin/sby --version
+        ~/oss-cad-suite/bin/ghdl --version | head -1
+        echo "$HOME/oss-cad-suite/bin" >> $GITHUB_PATH

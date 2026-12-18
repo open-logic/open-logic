@@ -1,0 +1,50 @@
+name: Formal-Check
+run-name: ${{ github.actor }} triggered Formal Check
+
+# Set the permissions for the workflow
+permissions:
+  contents: read
+
+#Set Triggers
+on:
+  push:
+    branches:
+      - main
+      - feature/formal
+  workflow_dispatch:
+  pull_request:
+  schedule:
+    - cron: '0 3 * * 1'
+
+#Jobs
+jobs:
+  formal:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      #General Setup
+      - name: Setup node
+        uses: actions/setup-node@v5
+      - name: Checkout repo
+        uses: actions/checkout@v5
+      #Setup environment
+      - name: Setup environment
+        uses: ./.github/actions/setup-environment
+        with:
+          os: ${{ runner.os }}
+          oss_cad_suite: true
+      #Run Formal Verification
+      - name: Run Formal Verification
+        shell: bash
+        run: |
+          python3 -u formal/run.py -p $(nproc)
+      #Upload results (JUnit summary and sby working directories including counterexample traces)
+      - name: Upload formal results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: formal-artifacts
+          path: |
+            formal/work/formal_results.xml
+            formal/work/**/logfile.txt
+            formal/work/**/engine_*/*.vcd

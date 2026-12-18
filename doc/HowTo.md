@@ -25,6 +25,7 @@ AKA Table of Content
   - [Use VHDL Language Server](#use-vhdl-language-server)
   - [Run Simulations](#run-simulations)
   - [Analyze Coverage](#analyze-coverage)
+  - [Run Formal Verification](#run-formal-verification)
   - [Update Badges](#update-badges)
 
 ## Use Open Logic from Verilog
@@ -618,6 +619,18 @@ The `--filter` argument accepts wildcards (e.g. `--filter="olo_base_*"`).
 
 Besides the console summary, NVC produces a detailed HTML report in _\<root\>/sim/nvc_coverage_. It shows which
 statements and branches are not covered and is helpful for finding gaps in the testbench.
+
+## Run Formal Verification
+
+Selected entities are formally verified using the open source OSS CAD Suite (SymbiYosys, GHDL, Yosys). With the
+OSS CAD Suite _bin_ directory on the _PATH_, run from the repository root:
+
+```shell
+python3 formal/run.py
+```
+
+Details (prerequisites, file structure, how to write properties) are described in
+[Formal Verification](./Formal.md).
 
 ## Update Badges
 

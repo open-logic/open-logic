@@ -1,0 +1,148 @@
+---------------------------------------------------------------------------------------------------
+-- Copyright (c) 2026 by Oliver Bruendler
+-- Authors: Oliver Bruendler
+---------------------------------------------------------------------------------------------------
+
+---------------------------------------------------------------------------------------------------
+-- Description
+---------------------------------------------------------------------------------------------------
+-- Formal properties of olo_base_pl_stage (PSL vunit, bound to the rtl architecture).
+--
+-- Documentation:
+-- https://github.com/open-logic/open-logic/blob/main/doc/Formal.md
+
+vunit olo_base_pl_stage_vu (olo_base_pl_stage(rtl)) {
+
+    -----------------------------------------------------------------------------------------------
+    -- Helper Logic (common)
+    -----------------------------------------------------------------------------------------------
+    -- Counters must not wrap within the pipeline capacity (2*Stages_g < 2**CntWidth_c)
+    constant CntWidth_c : positive := 4;
+    constant Capacity_c : natural  := Stages_g * (1 + boolean'pos(UseReady_g));
+
+    -- Transaction counters
+    signal InCnt  : unsigned(CntWidth_c-1 downto 0) := (others => '0');
+    signal OutCnt : unsigned(CntWidth_c-1 downto 0) := (others => '0');
+    signal Level  : unsigned(CntWidth_c-1 downto 0);
+
+    -- Tracked transaction (index chosen freely by the solver)
+    signal TrkIdx     : unsigned(CntWidth_c-1 downto 0);
+    signal TrkData    : std_logic_vector(Width_g-1 downto 0);
+    signal TrkDataNow : std_logic_vector(Width_g-1 downto 0);
+
+    attribute anyconst : boolean;
+    attribute anyconst of TrkIdx : signal is true;
+
+    p_track : process (Clk) is
+    begin
+        if rising_edge(Clk) then
+            if In_Valid = '1' and In_Ready = '1' then
+                InCnt <= InCnt + 1;
+                if InCnt = TrkIdx then
+                    TrkData <= In_Data;
+                end if;
+            end if;
+            if Out_Valid = '1' and Out_Ready = '1' then
+                OutCnt <= OutCnt + 1;
+            end if;
+            if Rst = '1' then
+                InCnt  <= (others => '0');
+                OutCnt <= (others => '0');
+            end if;
+        end if;
+    end process;
+
+    Level <= InCnt - OutCnt;
+
+    -- Bypass for zero latency (tracked input and output in the same cycle)
+    TrkDataNow <= In_Data when In_Valid = '1' and In_Ready = '1' and InCnt = TrkIdx else TrkData;
+
+    default clock is rising_edge(Clk);
+
+    -----------------------------------------------------------------------------------------------
+    -- Assumptions (common)
+    -----------------------------------------------------------------------------------------------
+    -- Reset in the first cycle
+    a_rst : assume Rst;
+
+    -- AXI-S compliant input: Valid and Data stable until handshake
+    a_in_vld  : assume always (In_Valid and not In_Ready and not Rst) -> next In_Valid;
+    a_in_data : assume always (In_Valid and not In_Ready and not Rst) -> next stable(In_Data);
+
+    -----------------------------------------------------------------------------------------------
+    -- Properties (common)
+    -----------------------------------------------------------------------------------------------
+    -- No output without input, never more transactions in flight than the pipeline can hold
+    p_level : assert always Level <= Capacity_c;
+
+    -- No data loss, duplication or reordering
+    p_data : assert always (Out_Valid and Out_Ready and not Rst and OutCnt = TrkIdx) -> (Out_Data = TrkDataNow);
+
+    -- Pipeline can be filled completely
+    c_full : cover {Level = Capacity_c};
+
+    -----------------------------------------------------------------------------------------------
+    -- UseReady_g = true
+    -----------------------------------------------------------------------------------------------
+    g_rdy : if UseReady_g and Stages_g > 0 generate
+        -- Number of consecutive past cycles with Out_Ready asserted (saturating)
+        signal RdyCnt : natural range 0 to Stages_g := 0;
+    begin
+
+        p_rdy_cnt : process (Clk) is
+        begin
+            if rising_edge(Clk) then
+                if Out_Ready = '1' and Rst = '0' then
+                    RdyCnt <= minimum(RdyCnt + 1, Stages_g);
+                else
+                    RdyCnt <= 0;
+                end if;
+            end if;
+        end process;
+
+        -- Output is empty after reset
+        p_rst : assert always Rst -> next (not Out_Valid);
+
+        -- AXI-S compliant output: Valid and Data stable until handshake
+        p_out_stable : assert always (Out_Valid and not Out_Ready and not Rst) -> next (Out_Valid and stable(Out_Data));
+
+        -- Full throughput: In_Ready asserted after Out_Ready was asserted for Stages_g cycles
+        p_thru : assert always (RdyCnt = Stages_g) -> In_Ready;
+
+        -- Skid buffer is used: back-pressure followed by back-to-back transfers
+        c_skid : cover {Out_Valid and not Out_Ready; Out_Valid and Out_Ready; Out_Valid and Out_Ready};
+
+    end generate;
+
+    -----------------------------------------------------------------------------------------------
+    -- UseReady_g = false
+    -----------------------------------------------------------------------------------------------
+    g_nrdy : if not UseReady_g and Stages_g > 0 generate
+        -- Number of consecutive past cycles without reset (saturating) and delayed input valid
+        signal NoRstCnt : natural range 0 to Stages_g := 0;
+        signal VldDly   : std_logic_vector(Stages_g-1 downto 0);
+    begin
+
+        p_nrdy_helper : process (Clk) is
+        begin
+            if rising_edge(Clk) then
+                if Rst = '0' then
+                    NoRstCnt <= minimum(NoRstCnt + 1, Stages_g);
+                else
+                    NoRstCnt <= 0;
+                end if;
+                VldDly <= VldDly(Stages_g-2 downto 0) & In_Valid;
+            end if;
+        end process;
+
+        -- Back-pressure is not supported without ready
+        a_out_rdy : assume always Out_Ready;
+
+        -- Output is empty after reset
+        p_rst : assert always Rst -> next (not Out_Valid);
+
+        -- Fixed latency of Stages_g cycles
+        p_lat : assert always (NoRstCnt = Stages_g) -> (Out_Valid = VldDly(Stages_g-1));
+
+    end generate;
+}

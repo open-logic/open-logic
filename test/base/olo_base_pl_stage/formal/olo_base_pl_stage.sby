@@ -1,0 +1,34 @@
+[tasks]
+rdy_s0_prv rdy_s0 prv
+rdy_s0_cvr rdy_s0 cvr
+rdy_s1_prv rdy_s1 prv
+rdy_s1_cvr rdy_s1 cvr
+rdy_s3_prv rdy_s3 prv
+rdy_s3_cvr rdy_s3 cvr
+nrdy_s1_prv nrdy_s1 prv
+nrdy_s1_cvr nrdy_s1 cvr
+nrdy_s3_prv nrdy_s3 prv
+nrdy_s3_cvr nrdy_s3 cvr
+
+[options]
+prv: mode prove
+cvr: mode cover
+cvr: depth 20
+
+[engines]
+prv: abc pdr
+cvr: smtbmc bitwuzla
+
+[script]
+plugin -i ghdl
+rdy_s0: ghdl --std=08 -fpsl -gWidth_g=4 -gUseReady_g=true -gStages_g=0 olo_base_pkg_attribute.vhd olo_base_pl_stage.vhd olo_base_pl_stage.psl -e olo_base_pl_stage
+rdy_s1: ghdl --std=08 -fpsl -gWidth_g=4 -gUseReady_g=true -gStages_g=1 olo_base_pkg_attribute.vhd olo_base_pl_stage.vhd olo_base_pl_stage.psl -e olo_base_pl_stage
+rdy_s3: ghdl --std=08 -fpsl -gWidth_g=4 -gUseReady_g=true -gStages_g=3 olo_base_pkg_attribute.vhd olo_base_pl_stage.vhd olo_base_pl_stage.psl -e olo_base_pl_stage
+nrdy_s1: ghdl --std=08 -fpsl -gWidth_g=4 -gUseReady_g=false -gStages_g=1 olo_base_pkg_attribute.vhd olo_base_pl_stage.vhd olo_base_pl_stage.psl -e olo_base_pl_stage
+nrdy_s3: ghdl --std=08 -fpsl -gWidth_g=4 -gUseReady_g=false -gStages_g=3 olo_base_pkg_attribute.vhd olo_base_pl_stage.vhd olo_base_pl_stage.psl -e olo_base_pl_stage
+prep -top olo_base_pl_stage
+
+[files]
+../../../../src/base/vhdl/olo_base_pkg_attribute.vhd
+../../../../src/base/vhdl/olo_base_pl_stage.vhd
+olo_base_pl_stage.psl

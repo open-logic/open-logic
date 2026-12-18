@@ -93,6 +93,8 @@ user-code.
 - [How To...](./doc/HowTo.md)
   - FAQ for all users
   - **It's strongly suggested that every user quickly reads through this**
+- [Formal Verification](./doc/Formal.md)
+  - Formal verification flow and list of formally verified entities
 - Tutorials
   - [Vivado Tutorial](./doc/tutorials/VivadoTutorial.md) - for VHDL and System Verilog
   - [Quartus Tutorial](./doc/tutorials/QuartusTutorial.md) - for VHDL and System Verilog

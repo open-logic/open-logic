@@ -13,6 +13,7 @@ The table below gives an overview about which workflows are triggered by which e
 | [HDL-Check](#hdl-check)                                         |                         x                         |                       x                       |                        x                        |      x      |              |            |                 x                  |                                 |
 | [Doc-Check](#doc-check)                                         |                         x                         |                       x                       |                                                 |      x      |              |            |                 x                  |                                 |
 | [Python-Check](#python-check)                                   |                         x                         |                       x                       |                        x                        |      x      |              |            |                 x                  |                                 |
+| [Formal-Check](#formal-check)                                   |                         x                         |                       x                       |                        x                        |      x      |              |            |                 x                  |                                 |
 | [analyze-issues](#analyze-issues)                               |                                                   |                                               |                                                 |             |              |     x      |                 x                  |                                 |
 | [AWS Heartbeat](#aws-heartbeat)                                 |                                                   |                                               |                                                 |      x      |              |            |                 x                  |                x                |
 | [Coverage Simulation](#coverage-simulation)                     |                                                   |                       x                       |                        x                        |             |      x       |            |                                    |                x                |
@@ -64,6 +65,17 @@ This workflow is specifically written to run on a free GitHub runner, so it can 
 This workflow does the following things:
 
 - Unit tests of the _olo_fix_ Python models (pytest, including statement coverage)
+
+This workflow is specifically written to run on a free GitHub runner, so it can run on every contribution PR at no cost.
+
+## Formal-Check
+
+This workflow does the following things:
+
+- Formal verification of all entities with formal properties (see [Formal Verification](./Formal.md))
+  - Uses the OSS CAD Suite (pinned release, see
+    [.github/actions/setup-environment/action.yml](../.github/actions/setup-environment/action.yml))
+  - Uploads the JUnit summary, logs and counterexample traces as artifact
 
 This workflow is specifically written to run on a free GitHub runner, so it can run on every contribution PR at no cost.
 

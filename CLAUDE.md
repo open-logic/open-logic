@@ -99,6 +99,22 @@ python3 run.py --modelsim --coverage
 python3 ./AnalyzeCoverage.py
 ```
 
+## Running Formal Verification
+
+Selected entities are formally verified with the OSS CAD Suite (SymbiYosys + GHDL plugin + Yosys). Properties are PSL
+vunits in `test/<area>/<entity>/formal/<entity>.psl`, jobs are defined in `test/<area>/<entity>/formal/<entity>.sby`.
+Details and rules in [doc/Formal.md](./doc/Formal.md). Prerequisite: `<oss-cad-suite>/bin` on the `PATH` (do not source
+its `environment` script). From the repository root:
+
+```shell
+python3 formal/run.py                        # all formal jobs
+python3 formal/run.py "olo_base_pl_stage.*"  # one entity
+```
+
+Key GHDL PSL limitations (details in doc/Formal.md): only one vunit per entity (others are silently ignored), no
+`inherit`, generic-dependent properties go into `generate` blocks inside the vunit, repetition counts and `prev()`
+depths must be locally static. After adding properties, inject bugs temporarily to verify every assertion can fail.
+
 ## Running the Linter
 
 VHDL is linted with [VSG](https://github.com/jeremiah-c-leary/vhdl-style-guide). The **exact** version matters:
@@ -163,7 +179,8 @@ configuration; results are also written to `tools/inference_test/results/`.
 1. Simulations pass (`sim/run.py`).
 2. VSG lint clean for production code and testbenches.
 3. Python unit tests pass with 100% statement coverage (for `olo_fix` changes).
-4. Documentation added/updated and linked from [doc/EntityList.md](./doc/EntityList.md).
+4. Formal verification passes (`formal/run.py`) for entities with formal properties.
+5. Documentation added/updated and linked from [doc/EntityList.md](./doc/EntityList.md).
 
 ## Style Notes
 

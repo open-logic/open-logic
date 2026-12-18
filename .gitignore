@@ -15,6 +15,9 @@ sim/coverage_data
 sim/coverage_report.txt
 sim/transcript
 
+#Formal verification (SymbiYosys) files
+formal/work/
+
 #drawio files
 *.bkp
 *.dtmp
