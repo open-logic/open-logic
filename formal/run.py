@@ -17,6 +17,7 @@
 
 import argparse
 import fnmatch
+import json
 import os
 import shutil
 import subprocess
@@ -100,6 +101,54 @@ def write_junit(results, path):
     root.append(suite)
     ET.ElementTree(root).write(path, encoding="utf-8", xml_declaration=True)
 
+def read_asserts(job_dir):
+    """
+    Read the names of all assertions of a job (from the witness mapping of the AIGER model).
+    """
+    ywa = os.path.join(job_dir, "model", "design_aiger.ywa")
+    if not os.path.isfile(ywa):
+        return set()
+    with open(ywa, encoding="utf-8") as f:
+        return {".".join(path) for path in json.load(f)["asserts"]}
+
+
+def summarize(results):
+    """
+    Summarize results per entity. Returns {entity: (proven, bounded, failing)}.
+    - proven: assertions proven unbounded in all configurations (prv tasks)
+    - bounded: assertions checked by a bmc task but not proven by the prv task of the same configuration
+    Assertions disabled with chformal (e.g. open issues) are not counted.
+    """
+    entities = {}
+    for r in results:
+        entity, _, task = r["name"].partition(".")
+        e = entities.setdefault(entity, {"failing": False, "configs": {}})
+        e["failing"] |= r["status"] != "PASS"
+        config, _, mode = task.rpartition("_")
+        e["configs"].setdefault(config, {})[mode] = read_asserts(r["dir"])
+    summary = {}
+    for entity, e in entities.items():
+        all_asserts = set()
+        bounded = set()
+        for modes in e["configs"].values():
+            prv = modes.get("prv", set())
+            bmc = modes.get("bmc", set())
+            all_asserts |= prv | bmc
+            bounded |= bmc - prv
+        summary[entity] = (len(all_asserts - bounded), len(bounded), e["failing"])
+    return summary
+
+
+def create_badges(summary):
+    """
+    Upload badges (requires the GCS credentials file in the GCS_FILE environment variable).
+    """
+    sys.path.insert(0, os.path.join(ROOT_DIR, "sim"))
+    from Badge import create_formal_badge, create_formal_version_badge
+    for entity, (proven, bounded, failing) in summary.items():
+        create_formal_badge(entity, proven, bounded, failing)
+    create_formal_version_badge()
+
 ########################################################################################################################
 # Main
 ########################################################################################################################
@@ -113,6 +162,7 @@ def main():
     parser.add_argument("--timeout", type=int, default=1800, help="Timeout per job in seconds")
     parser.add_argument("--work-dir", default=DEFAULT_WORK_DIR, help="Working directory for sby results")
     parser.add_argument("--junit", default=None, help="JUnit XML output file (default: <work-dir>/formal_results.xml)")
+    parser.add_argument("--badges", action="store_true", help="Upload badges (all jobs must be selected)")
     args = parser.parse_args()
 
     # Check tools
@@ -155,6 +205,12 @@ def main():
     # Summary
     junit = args.junit or os.path.join(args.work_dir, "formal_results.xml")
     write_junit(results, junit)
+    summary = summarize(results)
+    print("\nAssertions per entity:")
+    for entity, (proven, bounded, failing) in summary.items():
+        print(f"  {entity}: {proven} proven, {bounded} bounded{' (FAILING)' if failing else ''}")
+    if args.badges:
+        create_badges(summary)
     print(f"\n{len(results) - len(failed)} of {len(results)} formal jobs passed (JUnit: {junit})")
     return 1 if failed else 0
 

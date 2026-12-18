@@ -76,6 +76,7 @@ This workflow does the following things:
   - Uses the OSS CAD Suite (pinned release, see
     [.github/actions/setup-environment/action.yml](../.github/actions/setup-environment/action.yml))
   - Uploads the JUnit summary, logs and counterexample traces as artifact
+  - Updates the formal badges on push to _main_ and on scheduled runs
 
 This workflow is specifically written to run on a free GitHub runner, so it can run on every contribution PR at no cost.
 

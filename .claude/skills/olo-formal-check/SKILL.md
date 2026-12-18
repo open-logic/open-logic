@@ -84,10 +84,14 @@ description: Add formal verification (SymbiYosys, GHDL, PSL) to an Open Logic en
 1. Update [doc/Formal.md](../../../doc/Formal.md)
    - Entry in the table of formally verified entities
    - Property table: property, description, source, checked (unbounded / bounded)
-2. Run all formal jobs: `python3 formal/run.py -p 4`
-3. Lint: VSG for changed `formal/vhdl/*.vhd`, markdownlint for changed `*.md`
-4. Commit (author is the human developer, no co-authorship), push, check the `Formal-Check` workflow
-5. Report to the user: runtime per job, bounded properties, open issues, not checked behavior
+2. Add the formal badge to the entity doc, after the issues badge
+   - Copy the line from `doc/base/olo_base_fifo_packet.md`, replace the entity name
+   - Check the counts printed by `formal/run.py` ("Assertions per entity")
+
+3. Run all formal jobs: `python3 formal/run.py -p 4`
+4. Lint: VSG for changed `formal/vhdl/*.vhd`, markdownlint for changed `*.md`
+5. Commit (author is the human developer, no co-authorship), push, check the `Formal-Check` workflow
+6. Report to the user: runtime per job, bounded properties, open issues, not checked behavior
 
 ## Classification
 

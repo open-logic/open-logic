@@ -16,6 +16,7 @@ class BadgeFolder(Enum):
     COVERAGE = "coverage"
     BRANCHES = "branches"
     ISSUES = "issues"
+    FORMAL = "formal"
 
 
 def create_badge(text : str, value : str, color : BadgeColor, folder : BadgeFolder, filename : str):
@@ -70,3 +71,21 @@ def create_issues_badge(entity : str, count : int, potential_bugs : bool, confir
         else:
             color = BadgeColor.ORANGE
     create_badge("issues", str(count), color, BadgeFolder.ISSUES, entity)
+
+def create_formal_badge(entity : str, proven : int, bounded : int, failing : bool):
+    if failing:
+        create_badge("formal", "failing", BadgeColor.RED, BadgeFolder.FORMAL, entity)
+        return
+    value = f"{proven} proven"
+    if bounded > 0:
+        value += f", {bounded} bounded"
+    create_badge("formal", value, BadgeColor.GREEN, BadgeFolder.FORMAL, entity)
+
+def create_formal_version_badge():
+    #Hash Badge
+    hash = subprocess.check_output("git log -1 --pretty=format:%h", shell=True, encoding="utf-8")
+    create_badge("last formal git-hash", hash, BadgeColor.BLUE, BadgeFolder.FORMAL, "version")
+    #Date Badge
+    date = datetime.date.today()
+    date_str = date.strftime("%d-%b-%Y")
+    create_badge("last formal date", date_str, BadgeColor.BLUE, BadgeFolder.FORMAL, "date")

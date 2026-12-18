@@ -34,10 +34,19 @@ jobs:
           os: ${{ runner.os }}
           oss_cad_suite: true
       #Run Formal Verification
+      # .. badges are updated on push to main and on scheduled runs only (same as coverage badges)
       - name: Run Formal Verification
         shell: bash
+        env:
+          UPDATE_BADGES: ${{ github.event_name == 'schedule' || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}
+          GCS_PASSPHRASE: ${{ (github.event_name == 'schedule' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) && secrets.GCS_PASSPHRASE || '' }}
         run: |
-          python3 -u formal/run.py -p $(nproc)
+          BADGES=""
+          if [ "$UPDATE_BADGES" == "true" ]; then
+            source ./.github/workflows/scripts/install_gcs_key.sh
+            BADGES="--badges"
+          fi
+          python3 -u formal/run.py -p $(nproc) $BADGES
       #Upload results (JUnit summary and sby working directories including counterexample traces)
       - name: Upload formal results
         if: always()

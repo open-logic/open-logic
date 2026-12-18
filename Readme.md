@@ -4,6 +4,8 @@
 ![example workflow](https://github.com/obruendl/open-logic/actions/workflows/synthesis.yml/badge.svg)
 ![Endpoint Badge](https://img.shields.io/endpoint?url=https://storage.googleapis.com/open-logic-badges/coverage/version.json?cacheSeconds=0)
 ![Endpoint Badge](https://img.shields.io/endpoint?url=https://storage.googleapis.com/open-logic-badges/coverage/date.json?cacheSeconds=0)
+![Endpoint Badge](https://img.shields.io/endpoint?url=https://storage.googleapis.com/open-logic-badges/formal/version.json?cacheSeconds=0)
+![Endpoint Badge](https://img.shields.io/endpoint?url=https://storage.googleapis.com/open-logic-badges/formal/date.json?cacheSeconds=0)
 [![Join the chat at https://gitter.im/open-logic/general](https://badges.gitter.im/Join%20Chat.svg)](https://gitter.im/open-logic/general?utm_source=badge&utm_medium=badge&utm_content=badge)
 
 # Open Logic - A VHDL Standard* Library
@@ -142,6 +144,13 @@ for every individual piece of code in the library. The following measures are im
    Additionally badges in this readme state when and for which git-commit coverage was last analyzed. <br>
    ![Endpoint Badge](https://img.shields.io/endpoint?url=https://storage.googleapis.com/open-logic-badges/coverage/version.json?cacheSeconds=0)
    ![Endpoint Badge](https://img.shields.io/endpoint?url=https://storage.googleapis.com/open-logic-badges/coverage/date.json?cacheSeconds=0)
+6. Indicator for formal verification on formally verified entities (see [Formal Verification](./doc/Formal.md)). The
+   badge states the number of properties proven for all reachable states (_proven_) and the number of properties
+   checked for a limited number of clock cycles after reset only (_bounded_). <br>
+   ![Endpoint Badge](https://img.shields.io/endpoint?url=https://storage.googleapis.com/open-logic-badges/formal/olo_base_fifo_packet.json?cacheSeconds=0)<br>
+   Additionally badges in this readme state when and for which git-commit formal verification was last run. <br>
+   ![Endpoint Badge](https://img.shields.io/endpoint?url=https://storage.googleapis.com/open-logic-badges/formal/version.json?cacheSeconds=0)
+   ![Endpoint Badge](https://img.shields.io/endpoint?url=https://storage.googleapis.com/open-logic-badges/formal/date.json?cacheSeconds=0)
 
 Note that a non-zero number of issues not necessarily is a bad sign - issues include things like feature requests.
 But probably you at least want to check the issues in detail if the color of the _issues badge_ (3) is not green.

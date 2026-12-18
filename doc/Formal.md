@@ -59,6 +59,18 @@ converge within 20 minutes because it requires invariants about the RAM content.
 Configurations (`Width_g=1`, `Depth_g=4`): all feature sets, both optimizations, `MaxPacketSize_g` smaller than
 `Depth_g`, `MaxPackets_g=2` with throughput optimization and write-before-read RAM behavior.
 
+## Badges
+
+Formally verified entities show a badge in their documentation (e.g. `formal | 11 proven, 6 bounded`):
+
+- _proven_: number of assertions proven for all reachable states in all configurations (`prv` tasks)
+- _bounded_: number of assertions checked by `bmc` tasks only (limited number of clock cycles after reset)
+- _failing_ (red): at least one formal job of the entity fails
+- Assertions disabled because of open issues are not counted (the issue is shown by the _issues_ badge)
+
+Badges are updated by the [Formal-Check](./CI-Workflows.md#formal-check) workflow on push to _main_ and on scheduled
+runs (`python3 formal/run.py --badges`). Entities without formal verification have no formal badge.
+
 ## Run Formal Verification
 
 ### Prerequisites
