@@ -184,9 +184,10 @@ is set to a high enough value.
 For dropping a packet during writing it into the FIFO, the _In_Drop_ signal is asserted anywhere between (including)
 the transaction of the first data word and (including) the transaction of the last data word.
 
-The signal _In_IsDropped_ is kept asserted from the clock cycle where _In_Drop_ is asserted until the end of the packet.
-The signal is implemented to avoid that user logic has to remember whether _In_Drop_ was at any earlier point during
-writing a packet.
+The signal _In_IsDropped_ is kept asserted until the end of the packet. If _In_Drop_ is asserted together with a
+transaction (_In_Valid_ and _In_Ready_ both are high), _In_IsDropped_ is asserted in the same clock cycle. If _In_Drop_
+is asserted between transactions, _In_IsDropped_ is asserted one clock cycle later. The signal is implemented to avoid
+that user logic has to remember whether _In_Drop_ was at any earlier point during writing a packet.
 
 Note that the user may still provide more data after _In_Drop_ being asserted. All this data until _In_Last_ is ignored.
 
