@@ -1,0 +1,61 @@
+[tasks]
+full_speed_prv full_speed prv
+full_speed_bmc full_speed bmc
+full_speed_cvr full_speed cvr
+full_mps_prv full_mps prv
+full_mps_bmc full_mps bmc
+full_mps_cvr full_mps cvr
+full_wbr_prv full_wbr prv
+full_wbr_bmc full_wbr bmc
+full_wbr_cvr full_wbr cvr
+skip_speed_prv skip_speed prv
+skip_speed_bmc skip_speed bmc
+skip_speed_cvr skip_speed cvr
+skip_thru_prv skip_thru prv
+skip_thru_bmc skip_thru bmc
+skip_thru_cvr skip_thru cvr
+drop_speed_prv drop_speed prv
+drop_speed_bmc drop_speed bmc
+drop_speed_cvr drop_speed cvr
+drop_thru_prv drop_thru prv
+drop_thru_bmc drop_thru bmc
+drop_thru_cvr drop_thru cvr
+
+[options]
+prv: mode prove
+bmc: mode bmc
+bmc: depth 14
+cvr: mode cover
+cvr: depth 30
+
+[engines]
+prv: abc pdr
+bmc: abc bmc3
+cvr: smtbmc bitwuzla
+
+[script]
+plugin -i ghdl
+full_speed: ghdl --std=08 -frelaxed -fpsl -gWidth_g=1 -gDepth_g=4 -gFeatureSet_g=FULL -gOptimization_g=SPEED -gMaxPacketSize_g=-1 -gMaxPackets_g=3 -gRamBehavior_g=RBW olo_formal_axis.vhd olo_base_pkg_array.vhd olo_base_pkg_math.vhd olo_base_pkg_logic.vhd olo_base_pkg_string.vhd olo_base_pkg_attribute.vhd olo_base_ram_sdp.vhd olo_base_fifo_sync.vhd olo_base_fifo_packet.vhd olo_base_fifo_packet.psl -e olo_base_fifo_packet
+full_mps: ghdl --std=08 -frelaxed -fpsl -gWidth_g=1 -gDepth_g=4 -gFeatureSet_g=FULL -gOptimization_g=SPEED -gMaxPacketSize_g=2 -gMaxPackets_g=2 -gRamBehavior_g=RBW olo_formal_axis.vhd olo_base_pkg_array.vhd olo_base_pkg_math.vhd olo_base_pkg_logic.vhd olo_base_pkg_string.vhd olo_base_pkg_attribute.vhd olo_base_ram_sdp.vhd olo_base_fifo_sync.vhd olo_base_fifo_packet.vhd olo_base_fifo_packet.psl -e olo_base_fifo_packet
+full_wbr: ghdl --std=08 -frelaxed -fpsl -gWidth_g=1 -gDepth_g=4 -gFeatureSet_g=FULL -gOptimization_g=SPEED -gMaxPacketSize_g=-1 -gMaxPackets_g=3 -gRamBehavior_g=WBR olo_formal_axis.vhd olo_base_pkg_array.vhd olo_base_pkg_math.vhd olo_base_pkg_logic.vhd olo_base_pkg_string.vhd olo_base_pkg_attribute.vhd olo_base_ram_sdp.vhd olo_base_fifo_sync.vhd olo_base_fifo_packet.vhd olo_base_fifo_packet.psl -e olo_base_fifo_packet
+skip_speed: ghdl --std=08 -frelaxed -fpsl -gWidth_g=1 -gDepth_g=4 -gFeatureSet_g=DROP_SKIP_ONLY -gOptimization_g=SPEED -gMaxPacketSize_g=-1 -gMaxPackets_g=3 -gRamBehavior_g=RBW olo_formal_axis.vhd olo_base_pkg_array.vhd olo_base_pkg_math.vhd olo_base_pkg_logic.vhd olo_base_pkg_string.vhd olo_base_pkg_attribute.vhd olo_base_ram_sdp.vhd olo_base_fifo_sync.vhd olo_base_fifo_packet.vhd olo_base_fifo_packet.psl -e olo_base_fifo_packet
+skip_thru: ghdl --std=08 -frelaxed -fpsl -gWidth_g=1 -gDepth_g=4 -gFeatureSet_g=DROP_SKIP_ONLY -gOptimization_g=THROUGHPUT -gMaxPacketSize_g=-1 -gMaxPackets_g=2 -gRamBehavior_g=RBW olo_formal_axis.vhd olo_base_pkg_array.vhd olo_base_pkg_math.vhd olo_base_pkg_logic.vhd olo_base_pkg_string.vhd olo_base_pkg_attribute.vhd olo_base_ram_sdp.vhd olo_base_fifo_sync.vhd olo_base_fifo_packet.vhd olo_base_fifo_packet.psl -e olo_base_fifo_packet
+drop_speed: ghdl --std=08 -frelaxed -fpsl -gWidth_g=1 -gDepth_g=4 -gFeatureSet_g=DROP_ONLY -gOptimization_g=SPEED -gMaxPacketSize_g=-1 -gMaxPackets_g=3 -gRamBehavior_g=RBW olo_formal_axis.vhd olo_base_pkg_array.vhd olo_base_pkg_math.vhd olo_base_pkg_logic.vhd olo_base_pkg_string.vhd olo_base_pkg_attribute.vhd olo_base_ram_sdp.vhd olo_base_fifo_sync.vhd olo_base_fifo_packet.vhd olo_base_fifo_packet.psl -e olo_base_fifo_packet
+drop_thru: ghdl --std=08 -frelaxed -fpsl -gWidth_g=1 -gDepth_g=4 -gFeatureSet_g=DROP_ONLY -gOptimization_g=THROUGHPUT -gMaxPacketSize_g=-1 -gMaxPackets_g=3 -gRamBehavior_g=RBW olo_formal_axis.vhd olo_base_pkg_array.vhd olo_base_pkg_math.vhd olo_base_pkg_logic.vhd olo_base_pkg_string.vhd olo_base_pkg_attribute.vhd olo_base_ram_sdp.vhd olo_base_fifo_sync.vhd olo_base_fifo_packet.vhd olo_base_fifo_packet.psl -e olo_base_fifo_packet
+prep -top olo_base_fifo_packet
+flatten
+# Data integrity and some status properties do not converge in reasonable time (unbounded), they are
+# .. checked by the bmc tasks only
+prv: chformal -assert -remove */*vu.p_data */*vu.p_last */*g_size.p_size */*vu.p_empty_ready */*vu.p_free_words */*g_output.p_data_stable
+
+[files]
+../../../../formal/vhdl/olo_formal_axis.vhd
+../../../../src/base/vhdl/olo_base_pkg_array.vhd
+../../../../src/base/vhdl/olo_base_pkg_math.vhd
+../../../../src/base/vhdl/olo_base_pkg_logic.vhd
+../../../../src/base/vhdl/olo_base_pkg_string.vhd
+../../../../src/base/vhdl/olo_base_pkg_attribute.vhd
+../../../../src/base/vhdl/olo_base_ram_sdp.vhd
+../../../../src/base/vhdl/olo_base_fifo_sync.vhd
+../../../../src/base/vhdl/olo_base_fifo_packet.vhd
+olo_base_fifo_packet.psl

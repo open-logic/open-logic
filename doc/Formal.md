@@ -24,9 +24,40 @@ The properties are used for formal verification only, they are not evaluated in 
 
 ## Formally Verified Entities
 
-| Entity                                                  | Verified Properties                                                       |
-| ------------------------------------------------------- | ------------------------------------------------------------------------- |
-| [olo_base_pl_stage](./base/olo_base_pl_stage.md)        | AXI-S compliance, no data loss/duplication/reordering, throughput, latency |
+| Entity                                                | Verified Properties                                                          |
+| ----------------------------------------------------- | ---------------------------------------------------------------------------- |
+| [olo_base_pl_stage](./base/olo_base_pl_stage.md)      | AXI-S compliance, no data loss/duplication/reordering, throughput, latency    |
+| [olo_base_fifo_packet](./base/olo_base_fifo_packet.md) | See [olo_base_fifo_packet](#olo_base_fifo_packet) below                      |
+
+### olo_base_fifo_packet
+
+The properties are based on a reference model of the packet FIFO (drop on the write side, skip and repeat on the read
+side). One beat of one packet (packet and beat index chosen freely by the solver) is tracked from input to output.
+
+| Property                                  | Description                                                              | Checked   |
+| ----------------------------------------- | ------------------------------------------------------------------------ | --------- |
+| AXI-S protocol (input assumed)            | `In_Valid`, `In_Data` and `In_Last` stable until handshake               | -         |
+| AXI-S protocol (output)                   | `Out_Valid` stable until handshake, `Out_Valid` low after reset           | Unbounded |
+| `p_last_stable`, `p_size_stable`          | `Out_Last` and `Out_Size` stable until handshake (except skip requests)   | Unbounded |
+| `p_is_dropped`                            | `In_IsDropped` follows `In_Drop` and the maximum packet size              | Unbounded |
+| `p_drop_ready`                            | Dropped data is never back-pressured                                      | Unbounded |
+| `p_store_fwd`                             | Only completely written packets are output (store and forward)            | Unbounded |
+| `p_skip`                                  | Skipped packets are terminated with `Out_Last`                            | Unbounded |
+| `p_out_valid`                             | Stored packets are output (at most 2 idle cycles, 1 for `DROP_ONLY`)     | Unbounded |
+| `p_packet_level`                          | `PacketLevel` matches the number of stored packets                        | Unbounded |
+| `p_max_packets`                           | Number of stored packets is limited to `MaxPackets_g`                     | Unbounded |
+| `p_data`, `p_last`                        | No loss, duplication or reordering of data, correct packet boundaries, drop, skip and repeat | Bounded   |
+| `p_size`                                  | `Out_Size` is the size of the packet                                      | Bounded   |
+| `Out_Data` stable                         | `Out_Data` stable until handshake                                         | Bounded   |
+| `p_empty_ready`                           | An empty FIFO accepts data                                                | Bounded   |
+| `p_free_words`                            | `FreeWords` never exceeds `Depth_g`                                       | Bounded   |
+
+Unbounded properties are proven for all reachable states. Bounded properties are checked for the first 14 clock cycles
+after reset (all injected bugs used for the sanity check were found within 7 cycles). Proving them unbounded did not
+converge within 20 minutes because it requires invariants about the RAM content.
+
+Configurations (`Width_g=1`, `Depth_g=4`): all feature sets, both optimizations, `MaxPacketSize_g` smaller than
+`Depth_g`, `MaxPackets_g=2` with throughput optimization and write-before-read RAM behavior.
 
 ## Run Formal Verification
 
@@ -186,6 +217,16 @@ Each generic configuration is verified in two modes:
 - `cvr` (`mode cover`): checks that all covers are reachable. This detects vacuous proofs (e.g. assumptions that are
   too strong).
 
+For complex entities, some properties may not be provable unbounded in reasonable time. In this case, a third mode is
+added and the affected assertions are removed from the `prv` task (see _olo_base_fifo_packet.sby_):
+
+- `bmc` (`mode bmc`): checks all assertions for a limited number of clock cycles after reset (bounded, ABC BMC3).
+  Choose the depth based on the depth at which injected bugs are found (at least 2x).
+- `prv: chformal -assert -remove <assertions>` in the `[script]` section removes the assertions from the `prv` task.
+
+Which properties are checked unbounded and which bounded must be documented in the
+[Formally Verified Entities](#formally-verified-entities) section.
+
 Tasks are named `<configuration>_<mode>` and tagged with the configuration and the mode:
 
 ```text
@@ -213,6 +254,10 @@ prep -top <entity>
 ...
 ```
 
+Entities using _olo_base_ram_sdp_ (or other RAMs implemented as shared variables) require the GHDL option
+`-frelaxed`. Designs with RAMs must be flattened (`flatten` after `prep`), otherwise the solver reports undefined
+signals.
+
 Paths in the `[files]` section are relative to the `*.sby` file. Use small data widths (e.g. 4 bits) where the data
 width does not affect the control logic. This keeps proofs fast.
 
@@ -232,6 +277,12 @@ The following rules are based on limitations of the GHDL PSL implementation (OSS
   Use helper counters or shift registers in the vunit instead.
 - **Reset in the first cycle.** Use `a_rst : assume Rst;` (without `always`, the assumption applies to the first
   cycle only).
+- **The vunit shares the namespace of the architecture.** Declarations in the vunit must not use names that are
+  declared in the architecture (e.g. constants or signals), otherwise GHDL reports a duplicate declaration.
+- **Do not start comments with "PSL".** GHDL interprets every comment starting with `psl` (case insensitive) as PSL
+  code when `-fpsl` is used.
+- **Packages can be used in the vunit.** Add the context clause (`library work; use work.<package>.all;`) before the
+  `vunit` keyword.
 - **Only safety properties.** Liveness properties (e.g. `eventually!`) are not supported reliably. Express progress as
   bounded properties (e.g. "In_Ready is asserted after N cycles of Out_Ready").
 

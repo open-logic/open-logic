@@ -1,0 +1,332 @@
+---------------------------------------------------------------------------------------------------
+-- Copyright (c) 2026 by Oliver Bruendler
+-- Authors: Oliver Bruendler
+---------------------------------------------------------------------------------------------------
+
+---------------------------------------------------------------------------------------------------
+-- Description
+---------------------------------------------------------------------------------------------------
+-- Formal properties of olo_base_fifo_packet (PSL vunit, bound to the rtl architecture).
+--
+-- The properties are based on a reference model of the packet FIFO (drop, skip and repeat).
+-- One beat of one packet (indices chosen freely by the solver) is tracked from input to output.
+--
+-- Documentation:
+-- https://github.com/open-logic/open-logic/blob/main/doc/Formal.md
+
+library work;
+    use work.olo_base_pkg_math.all;
+    use work.olo_base_pkg_logic.all;
+    use work.olo_base_pkg_string.all;
+
+vunit olo_base_fifo_packet_vu (olo_base_fifo_packet(rtl)) {
+
+    -----------------------------------------------------------------------------------------------
+    -- Constants
+    -----------------------------------------------------------------------------------------------
+    constant SkipEn_c     : boolean  := not compareNoCase(FeatureSet_g, "drop_only");
+    constant RepeatEn_c   : boolean  := compareNoCase(FeatureSet_g, "full");
+    constant ThruOpt_c    : boolean  := compareNoCase(Optimization_g, "throughput") and not RepeatEn_c;
+    constant MaxSize_c : positive := choose(MaxPacketSize_g = -1, Depth_g, minimum(MaxPacketSize_g, Depth_g));
+    -- Maximum number of stored packets (only limited if the packet end FIFO is used)
+    constant MaxPackets_c : positive := choose(ThruOpt_c and MaxPackets_g = 2, 3, MaxPackets_g);
+
+    -- Maximum number of idle cycles on the output while packets are stored (packet end FIFO adds one cycle)
+    constant MaxIdle_c    : natural  := choose(SkipEn_c, 2, 1);
+
+    -- Counter widths: packet counters must not wrap within the number of packets in flight
+    constant PktWidth_c  : positive := log2ceil(Depth_g + 1) + 1;
+    constant BeatWidth_c : positive := log2ceil(Depth_g + 2);
+
+    -----------------------------------------------------------------------------------------------
+    -- Reference Model
+    -----------------------------------------------------------------------------------------------
+    -- Handshakes
+    signal InHs  : std_logic;
+    signal OutHs : std_logic;
+
+    -- Write side
+    signal WrActive  : std_logic                            := '0';             -- packet partially written
+    signal BeatCnt   : unsigned(BeatWidth_c-1 downto 0)     := (others => '0'); -- beats accepted in packet
+    signal DropLatch : std_logic                            := '0';             -- rest of packet is dropped
+    signal DropExp   : std_logic;                                               -- expected In_IsDropped
+    signal Commit    : std_logic;                                               -- packet stored completely
+    signal PktIn     : unsigned(PktWidth_c-1 downto 0)      := (others => '0'); -- packets stored
+
+    -- Read side
+    signal OutPkt  : unsigned(PktWidth_c-1 downto 0)  := (others => '0'); -- index of packet being read
+    signal OutBeat : unsigned(BeatWidth_c-1 downto 0) := (others => '0'); -- beat within packet being read
+    signal SkipPnd : std_logic                        := '0';             -- skip requested before
+    signal RepPnd  : std_logic                        := '0';             -- repeat requested before
+    signal Skip    : std_logic;                                           -- rest of packet is skipped
+    signal Repeat  : std_logic;                                           -- packet is repeated
+
+    -- Status
+    signal Level      : unsigned(PktWidth_c-1 downto 0); -- packets stored and not completely read
+    signal LevelExp   : std_logic_vector(PacketLevel'range);
+    signal FreeWordOk : std_logic;
+    signal IdleCnt    : natural range 0 to 3 := 0; -- consecutive cycles with stored packets but no output
+
+    -- Tracked beat (packet and beat index chosen freely by the solver)
+    signal TrkPkt  : unsigned(PktWidth_c-1 downto 0);
+    signal TrkBeat : unsigned(BeatWidth_c-1 downto 0);
+    signal TrkData : std_logic_vector(Width_g-1 downto 0);
+    signal TrkLast : std_logic;
+    signal TrkRec  : std_logic := '0'; -- tracked beat recorded
+    signal TrkCom  : std_logic := '0'; -- tracked packet committed (stored completely)
+    signal TrkLen  : unsigned(BeatWidth_c-1 downto 0);
+    signal OutTrk  : std_logic;        -- tracked packet at output
+    signal SizeOk  : std_logic;
+    signal TrkFirstOfMulti : std_logic; -- first beat of tracked packet with more than one beat at output
+
+    attribute anyconst : boolean;
+    attribute anyconst of TrkPkt  : signal is true;
+    attribute anyconst of TrkBeat : signal is true;
+
+    InHs  <= In_Valid and In_Ready;
+    OutHs <= Out_Valid and Out_Ready;
+
+    -- Drop: latched drop or drop requested together with a beat
+    DropExp <= DropLatch or (In_Drop and InHs);
+    Commit  <= InHs and In_Last and not DropExp;
+
+    -- Skip and repeat (only for feature sets supporting them)
+    Skip   <= (Out_Next or SkipPnd) when SkipEn_c else '0';
+    Repeat <= (Out_Repeat or RepPnd) when RepeatEn_c else '0';
+
+    p_model : process (Clk) is
+    begin
+        if rising_edge(Clk) then
+
+            -- *** Write side ***
+            -- Drop between beats (while a packet is active or a beat is presented)
+            if In_Drop = '1' and (WrActive = '1' or In_Valid = '1') then
+                DropLatch <= '1';
+            end if;
+
+            if InHs = '1' then
+                -- Tracked packet starts: clear tracking state (packet index can be reused after drops)
+                if WrActive = '0' and PktIn = TrkPkt then
+                    TrkRec <= '0';
+                    TrkCom <= '0';
+                end if;
+                -- Record tracked beat
+                if DropExp = '0' and PktIn = TrkPkt and BeatCnt = TrkBeat then
+                    TrkData <= In_Data;
+                    TrkLast <= In_Last;
+                    TrkRec  <= '1';
+                end if;
+                -- Drop with beat or packets exceeding the maximum size
+                if In_Drop = '1' or BeatCnt + 1 >= MaxSize_c then
+                    DropLatch <= '1';
+                end if;
+                -- Beat counter (saturating)
+                if BeatCnt /= 2**BeatWidth_c-1 then
+                    BeatCnt <= BeatCnt + 1;
+                end if;
+                WrActive <= '1';
+                -- End of packet
+                if In_Last = '1' then
+                    WrActive  <= '0';
+                    BeatCnt   <= (others => '0');
+                    DropLatch <= '0';
+                end if;
+            end if;
+
+            if Commit = '1' then
+                PktIn <= PktIn + 1;
+                if PktIn = TrkPkt then
+                    TrkCom <= '1';
+                    TrkLen <= BeatCnt + 1;
+                end if;
+            end if;
+
+            -- *** Read side ***
+            if Out_Valid = '1' and Out_Next = '1' then
+                SkipPnd <= '1';
+            end if;
+            if Out_Valid = '1' and Out_Repeat = '1' then
+                RepPnd <= '1';
+            end if;
+            if OutHs = '1' then
+                OutBeat <= OutBeat + 1;
+                if Out_Last = '1' then
+                    OutBeat <= (others => '0');
+                    SkipPnd <= '0';
+                    RepPnd  <= '0';
+                    if Repeat = '0' then
+                        OutPkt <= OutPkt + 1;
+                    end if;
+                end if;
+            end if;
+
+            -- *** Output latency ***
+            if Level /= 0 and Out_Valid = '0' and Rst = '0' then
+                IdleCnt <= minimum(IdleCnt + 1, 3);
+            else
+                IdleCnt <= 0;
+            end if;
+
+            -- *** Reset ***
+            if Rst = '1' then
+                WrActive  <= '0';
+                BeatCnt   <= (others => '0');
+                DropLatch <= '0';
+                PktIn     <= (others => '0');
+                OutPkt    <= (others => '0');
+                OutBeat   <= (others => '0');
+                SkipPnd   <= '0';
+                RepPnd    <= '0';
+                TrkRec    <= '0';
+                TrkCom    <= '0';
+            end if;
+        end if;
+    end process;
+
+    Level    <= PktIn - OutPkt;
+    LevelExp <= std_logic_vector(resize(Level, LevelExp'length));
+    OutTrk   <= '1' when OutPkt = TrkPkt and TrkCom = '1' else '0';
+    SizeOk   <= '1' when unsigned(Out_Size) = TrkLen else '0';
+
+    TrkFirstOfMulti <= '1' when OutTrk = '1' and OutBeat = 0 and TrkLen > 1 else '0';
+
+    FreeWordOk <= '1' when unsigned(FreeWords) <= Depth_g else '0';
+
+    default clock is rising_edge(Clk);
+
+    -----------------------------------------------------------------------------------------------
+    -- Assumptions
+    -----------------------------------------------------------------------------------------------
+    -- Reset in the first cycle
+    a_rst : assume Rst;
+
+    -----------------------------------------------------------------------------------------------
+    -- Protocol (reusable checkers)
+    -----------------------------------------------------------------------------------------------
+    -- Input: AXI-S, In_Last is part of the transaction
+    i_in : entity work.olo_formal_axis
+        generic map (
+            Width_g   => Width_g + 1,
+            IsInput_g => true
+        )
+        port map (
+            Clk   => Clk,
+            Rst   => Rst,
+            Valid => In_Valid,
+            Ready => In_Ready,
+            Data  => In_Last & In_Data
+        );
+
+    -- Output: AXI-S, Out_Last is checked separately (see p_last_stable)
+    i_out : entity work.olo_formal_axis
+        generic map (
+            Width_g              => Width_g,
+            IsInput_g            => false,
+            ValidLowAfterReset_g => true
+        )
+        port map (
+            Clk   => Clk,
+            Rst   => Rst,
+            Valid => Out_Valid,
+            Ready => Out_Ready,
+            Data  => Out_Data
+        );
+
+    -- Out_Last stable until handshake, unless a skip (Out_Next) is requested
+    p_last_stable : assert always (Out_Valid and not Out_Ready and not Rst) -> next (stable(Out_Last) or Skip);
+
+    -----------------------------------------------------------------------------------------------
+    -- Write Side
+    -----------------------------------------------------------------------------------------------
+    -- In_IsDropped follows In_Drop and the maximum packet size
+    p_is_dropped : assert always (not Rst) -> (In_IsDropped = DropExp);
+
+    -- Dropped data is never back-pressured
+    p_drop_ready : assert always (DropLatch and not Rst) -> In_Ready;
+
+    -- Empty FIFO accepts data (latency for releasing space: 3 cycles)
+    p_empty_ready : assert always {(Level = 0 and WrActive = '0' and Rst = '0')[*3]} |-> In_Ready;
+
+    -----------------------------------------------------------------------------------------------
+    -- Read Side
+    -----------------------------------------------------------------------------------------------
+    -- Store and forward: only completely written packets are output
+    p_store_fwd : assert always (Out_Valid and not Rst) -> (Level /= 0);
+
+    -- Data integrity: no loss, duplication or reordering of beats, correct packet boundaries, drop/skip/repeat
+    p_data : assert always (OutHs and OutTrk and not Rst) -> (OutBeat /= TrkBeat or TrkRec = '0' or Out_Data = TrkData);
+    p_last : assert always (OutHs and OutTrk and not Rst) -> (OutBeat /= TrkBeat or TrkRec = '0' or Out_Last = TrkLast or Skip = '1');
+
+    -- Stored packets are output (latency for fetching the next packet)
+    p_out_valid : assert always IdleCnt <= MaxIdle_c;
+    c_out_idle  : cover {IdleCnt = MaxIdle_c};
+
+    -----------------------------------------------------------------------------------------------
+    -- Status
+    -----------------------------------------------------------------------------------------------
+    p_packet_level : assert always (not Rst) -> (PacketLevel = LevelExp);
+    p_free_words   : assert always (not Rst) -> FreeWordOk;
+
+    -----------------------------------------------------------------------------------------------
+    -- Covers
+    -----------------------------------------------------------------------------------------------
+    c_drop      : cover {InHs and In_Last and In_IsDropped and not Rst};
+    c_oversize  : cover {InHs and In_Last and DropLatch and not In_Drop and not Rst};
+    c_two_pkts  : cover {Level = 2};
+    c_backpress : cover {In_Valid and not In_Ready and not DropLatch and not Rst};
+
+    -----------------------------------------------------------------------------------------------
+    -- Packet Size and Packet Count (not DROP_ONLY)
+    -----------------------------------------------------------------------------------------------
+    g_size : if SkipEn_c generate
+    begin
+
+        -- Out_Size stable until handshake
+        p_size_stable : assert always (Out_Valid and not Out_Ready and not Rst) -> next stable(Out_Size);
+
+        -- Out_Size is the size of the packet
+        p_size : assert always (Out_Valid and OutTrk and not Rst) -> SizeOk;
+
+        -- Number of stored packets is limited
+        p_max_packets : assert always Level <= MaxPackets_c;
+
+        c_max_packets : cover {Level = MaxPackets_c};
+
+    end generate;
+
+    -----------------------------------------------------------------------------------------------
+    -- Skip (FULL, DROP_SKIP_ONLY)
+    -----------------------------------------------------------------------------------------------
+    g_skip : if SkipEn_c generate
+    begin
+
+        -- Skipped packets are terminated by Out_Last on the next transaction
+        p_skip : assert always (OutHs and Skip and not Rst) -> Out_Last;
+
+        -- Packet with more than one beat is skipped after its first beat
+        c_skip : cover {OutHs and Out_Next and TrkFirstOfMulti};
+
+    end generate;
+
+    -----------------------------------------------------------------------------------------------
+    -- Repeat (FULL)
+    -----------------------------------------------------------------------------------------------
+    g_repeat : if RepeatEn_c generate
+    begin
+
+        c_repeat      : cover {OutHs and Out_Last and Out_Repeat; [*]; OutHs and Out_Last};
+        c_repeat_skip : cover {OutHs and Out_Next and Out_Repeat and TrkFirstOfMulti; [*]; OutHs and TrkFirstOfMulti};
+
+    end generate;
+
+    -----------------------------------------------------------------------------------------------
+    -- Throughput Optimization
+    -----------------------------------------------------------------------------------------------
+    g_thru : if ThruOpt_c generate
+    begin
+
+        -- Back-to-back packets without stall cycle
+        c_back_to_back : cover {OutHs and Out_Last; OutHs};
+
+    end generate;
+}
