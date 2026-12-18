@@ -76,6 +76,8 @@ test/<area>/<entity>/formal/
     <entity>.sby    -- SymbiYosys file: one task per generic configuration and mode
 ```
 
+Reusable checkers (see [Reusable Checkers](#reusable-checkers)) are located in _formal/vhdl/_.
+
 The runner [formal/run.py](../formal/run.py) finds all _test/\*/\*/formal/\*.sby_ files automatically, no registration
 is required.
 
@@ -109,6 +111,73 @@ attribute anyconst : boolean;
 attribute anyconst of TrkIdx : signal is true;
 ```
 
+### Reusable Checkers
+
+Checks that apply to many entities are implemented as VHDL entities in _formal/vhdl/_ and instantiated inside the vunit
+of the entity under verification (once per interface). They are used for formal verification only.
+
+| Checker                     | Purpose                                                                            |
+| --------------------------- | ---------------------------------------------------------------------------------- |
+| `olo_formal_axis`           | AXI4-Stream like (valid/ready) protocol: assumed for inputs, asserted for outputs  |
+| `olo_formal_axis_transport` | Data integrity for entities transporting transactions 1:1 from input to output     |
+
+**olo_formal_axis** - Generics:
+
+| Name                   | Default | Description                                                                             |
+| ---------------------- | ------- | --------------------------------------------------------------------------------------- |
+| `Width_g`              | -       | Width of `Data`                                                                         |
+| `IsInput_g`            | -       | `true`: Protocol is assumed (input of the entity), `false`: asserted (output)           |
+| `HasReady_g`           | `true`  | `false` for interfaces without back-pressure (stability rules are not checked)          |
+| `ValidLowAfterReset_g` | `false` | Assert that `Valid` is low in the cycle after reset (outputs only)                      |
+
+Checked rules: `Valid` stays asserted and `Data` stays stable until the handshake. A cover checks that transfers
+happen. Sideband signals (e.g. Last, Keep, User) are concatenated into `Data`.
+
+**olo_formal_axis_transport** - Generics:
+
+| Name         | Default | Description                                                               |
+| ------------ | ------- | ------------------------------------------------------------------------- |
+| `Width_g`    | -       | Width of `In_Data` and `Out_Data`                                         |
+| `Capacity_g` | -       | Maximum number of transactions the entity can hold (in flight)            |
+
+Checked rules: never more than `Capacity_g` transactions in flight (also detects outputs without inputs) and no data
+loss, duplication or reordering (a transaction with an index chosen freely by the solver is tracked from input to
+output). A cover checks that `Capacity_g` transactions in flight is reachable.
+
+The checker only applies to entities that output every input transaction unchanged (e.g. pipeline stages, FIFOs).
+Entities that convert widths or drop data need their own properties.
+
+Example (from _olo_base_pl_stage.psl_):
+
+```vhdl
+i_out : entity work.olo_formal_axis
+    generic map (
+        Width_g              => Width_g,
+        IsInput_g            => false,
+        HasReady_g           => UseReady_g,
+        ValidLowAfterReset_g => Stages_g > 0
+    )
+    port map (
+        Clk   => Clk,
+        Rst   => Rst,
+        Valid => Out_Valid,
+        Ready => Out_Ready,
+        Data  => Out_Data
+    );
+```
+
+Checker files must be added to the `[files]` section and the `ghdl` command of the `*.sby` file (before the `*.psl`
+file).
+
+Rules for writing checkers:
+
+- Properties are written as `-- psl` comments, because VSG cannot parse native PSL statements. Checkers are linted
+  like all other VHDL files.
+- VSG cannot determine the indentation of comments that are not followed by a statement (e.g. at the end of a
+  generate statement). Disable the rule locally using `-- vsg_off comment_010` and `-- vsg_on comment_010`.
+- GHDL interprets every comment starting with `psl` (case insensitive) as PSL code. Do not start normal comments with
+  the word "PSL".
+
 ### SBY File
 
 Each generic configuration is verified in two modes:
@@ -139,6 +208,7 @@ rdy_s1: ghdl --std=08 -fpsl -gWidth_g=4 -gUseReady_g=true -gStages_g=1 <vhdl-fil
 prep -top <entity>
 
 [files]
+../../../../formal/vhdl/olo_formal_axis.vhd
 ../../../../src/base/vhdl/olo_base_pkg_attribute.vhd
 ...
 ```
@@ -168,13 +238,11 @@ The following rules are based on limitations of the GHDL PSL implementation (OSS
 ### Typical Properties
 
 - **Protocol compliance** of outputs (e.g. AXI-S: Valid and Data stable until handshake), assuming protocol compliant
-  inputs
-- **Data integrity** (no loss, duplication or reordering): count input and output transactions, track the data of one
-  transaction with a freely chosen index (`anyconst`) and check it when the output transaction with the same index
-  occurs
-- **Level bounds**: the number of transactions in flight never exceeds the capacity (also detects outputs without
-  inputs)
-- **Throughput and latency** using helper counters
+  inputs: use `olo_formal_axis`
+- **Data integrity** (no loss, duplication or reordering) and **level bounds**: use `olo_formal_axis_transport` where
+  applicable, otherwise follow the same principle (count input and output transactions, track the data of one
+  transaction with a freely chosen index using the `anyconst` attribute)
+- **Throughput and latency** using helper counters in the vunit
 
 ### Sanity Check
 

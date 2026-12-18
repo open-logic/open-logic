@@ -21,14 +21,16 @@ cvr: smtbmc bitwuzla
 
 [script]
 plugin -i ghdl
-rdy_s0: ghdl --std=08 -fpsl -gWidth_g=4 -gUseReady_g=true -gStages_g=0 olo_base_pkg_attribute.vhd olo_base_pl_stage.vhd olo_base_pl_stage.psl -e olo_base_pl_stage
-rdy_s1: ghdl --std=08 -fpsl -gWidth_g=4 -gUseReady_g=true -gStages_g=1 olo_base_pkg_attribute.vhd olo_base_pl_stage.vhd olo_base_pl_stage.psl -e olo_base_pl_stage
-rdy_s3: ghdl --std=08 -fpsl -gWidth_g=4 -gUseReady_g=true -gStages_g=3 olo_base_pkg_attribute.vhd olo_base_pl_stage.vhd olo_base_pl_stage.psl -e olo_base_pl_stage
-nrdy_s1: ghdl --std=08 -fpsl -gWidth_g=4 -gUseReady_g=false -gStages_g=1 olo_base_pkg_attribute.vhd olo_base_pl_stage.vhd olo_base_pl_stage.psl -e olo_base_pl_stage
-nrdy_s3: ghdl --std=08 -fpsl -gWidth_g=4 -gUseReady_g=false -gStages_g=3 olo_base_pkg_attribute.vhd olo_base_pl_stage.vhd olo_base_pl_stage.psl -e olo_base_pl_stage
+rdy_s0: ghdl --std=08 -fpsl -gWidth_g=4 -gUseReady_g=true -gStages_g=0 olo_formal_axis.vhd olo_formal_axis_transport.vhd olo_base_pkg_attribute.vhd olo_base_pl_stage.vhd olo_base_pl_stage.psl -e olo_base_pl_stage
+rdy_s1: ghdl --std=08 -fpsl -gWidth_g=4 -gUseReady_g=true -gStages_g=1 olo_formal_axis.vhd olo_formal_axis_transport.vhd olo_base_pkg_attribute.vhd olo_base_pl_stage.vhd olo_base_pl_stage.psl -e olo_base_pl_stage
+rdy_s3: ghdl --std=08 -fpsl -gWidth_g=4 -gUseReady_g=true -gStages_g=3 olo_formal_axis.vhd olo_formal_axis_transport.vhd olo_base_pkg_attribute.vhd olo_base_pl_stage.vhd olo_base_pl_stage.psl -e olo_base_pl_stage
+nrdy_s1: ghdl --std=08 -fpsl -gWidth_g=4 -gUseReady_g=false -gStages_g=1 olo_formal_axis.vhd olo_formal_axis_transport.vhd olo_base_pkg_attribute.vhd olo_base_pl_stage.vhd olo_base_pl_stage.psl -e olo_base_pl_stage
+nrdy_s3: ghdl --std=08 -fpsl -gWidth_g=4 -gUseReady_g=false -gStages_g=3 olo_formal_axis.vhd olo_formal_axis_transport.vhd olo_base_pkg_attribute.vhd olo_base_pl_stage.vhd olo_base_pl_stage.psl -e olo_base_pl_stage
 prep -top olo_base_pl_stage
 
 [files]
+../../../../formal/vhdl/olo_formal_axis.vhd
+../../../../formal/vhdl/olo_formal_axis_transport.vhd
 ../../../../src/base/vhdl/olo_base_pkg_attribute.vhd
 ../../../../src/base/vhdl/olo_base_pl_stage.vhd
 olo_base_pl_stage.psl

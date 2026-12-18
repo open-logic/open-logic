@@ -113,7 +113,12 @@ python3 formal/run.py "olo_base_pl_stage.*"  # one entity
 
 Key GHDL PSL limitations (details in doc/Formal.md): only one vunit per entity (others are silently ignored), no
 `inherit`, generic-dependent properties go into `generate` blocks inside the vunit, repetition counts and `prev()`
-depths must be locally static. After adding properties, inject bugs temporarily to verify every assertion can fail.
+depths must be locally static. Never start a normal comment with "PSL" (GHDL parses it as PSL code). After adding
+properties, inject bugs temporarily to verify every assertion can fail.
+
+Reusable checkers in `formal/vhdl/` (instantiated inside the vunit): `olo_formal_axis` (valid/ready protocol, assumed
+for inputs, asserted for outputs) and `olo_formal_axis_transport` (1:1 data integrity and level bound). Use them for
+every valid/ready interface before writing entity-specific properties.
 
 ## Running the Linter
 

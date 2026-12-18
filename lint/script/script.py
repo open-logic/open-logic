@@ -18,7 +18,8 @@ DIR = '../..'
 
 # Not linted files
 NOT_LINTED = ["RbExample.vhd"] # Docmentation example, incomplete VHDL
-NOT_LINTED_DIR = ["../../3rdParty/"] # 3rd party libraries
+NOT_LINTED_DIR = ["../../3rdParty/", # 3rd party libraries
+                  "../../formal/work/"] # Copies of source files created by formal verification
 
 # Windows has a command length limit of 8192. We therefore chunk files
 # into smaller pieces on Windows (not on linux to avoid speed penalty).

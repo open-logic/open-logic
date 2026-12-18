@@ -13,73 +13,60 @@
 
 vunit olo_base_pl_stage_vu (olo_base_pl_stage(rtl)) {
 
-    -----------------------------------------------------------------------------------------------
-    -- Helper Logic (common)
-    -----------------------------------------------------------------------------------------------
-    -- Counters must not wrap within the pipeline capacity (2*Stages_g < 2**CntWidth_c)
-    constant CntWidth_c : positive := 4;
-    constant Capacity_c : natural  := Stages_g * (1 + boolean'pos(UseReady_g));
-
-    -- Transaction counters
-    signal InCnt  : unsigned(CntWidth_c-1 downto 0) := (others => '0');
-    signal OutCnt : unsigned(CntWidth_c-1 downto 0) := (others => '0');
-    signal Level  : unsigned(CntWidth_c-1 downto 0);
-
-    -- Tracked transaction (index chosen freely by the solver)
-    signal TrkIdx     : unsigned(CntWidth_c-1 downto 0);
-    signal TrkData    : std_logic_vector(Width_g-1 downto 0);
-    signal TrkDataNow : std_logic_vector(Width_g-1 downto 0);
-
-    attribute anyconst : boolean;
-    attribute anyconst of TrkIdx : signal is true;
-
-    p_track : process (Clk) is
-    begin
-        if rising_edge(Clk) then
-            if In_Valid = '1' and In_Ready = '1' then
-                InCnt <= InCnt + 1;
-                if InCnt = TrkIdx then
-                    TrkData <= In_Data;
-                end if;
-            end if;
-            if Out_Valid = '1' and Out_Ready = '1' then
-                OutCnt <= OutCnt + 1;
-            end if;
-            if Rst = '1' then
-                InCnt  <= (others => '0');
-                OutCnt <= (others => '0');
-            end if;
-        end if;
-    end process;
-
-    Level <= InCnt - OutCnt;
-
-    -- Bypass for zero latency (tracked input and output in the same cycle)
-    TrkDataNow <= In_Data when In_Valid = '1' and In_Ready = '1' and InCnt = TrkIdx else TrkData;
-
     default clock is rising_edge(Clk);
 
-    -----------------------------------------------------------------------------------------------
-    -- Assumptions (common)
-    -----------------------------------------------------------------------------------------------
     -- Reset in the first cycle
     a_rst : assume Rst;
 
-    -- AXI-S compliant input: Valid and Data stable until handshake
-    a_in_vld  : assume always (In_Valid and not In_Ready and not Rst) -> next In_Valid;
-    a_in_data : assume always (In_Valid and not In_Ready and not Rst) -> next stable(In_Data);
-
     -----------------------------------------------------------------------------------------------
-    -- Properties (common)
+    -- Reusable Checkers
     -----------------------------------------------------------------------------------------------
-    -- No output without input, never more transactions in flight than the pipeline can hold
-    p_level : assert always Level <= Capacity_c;
+    -- AXI-S protocol: assumed for the input, asserted for the output
+    i_in : entity work.olo_formal_axis
+        generic map (
+            Width_g    => Width_g,
+            IsInput_g  => true,
+            HasReady_g => UseReady_g
+        )
+        port map (
+            Clk   => Clk,
+            Rst   => Rst,
+            Valid => In_Valid,
+            Ready => In_Ready,
+            Data  => In_Data
+        );
 
-    -- No data loss, duplication or reordering
-    p_data : assert always (Out_Valid and Out_Ready and not Rst and OutCnt = TrkIdx) -> (Out_Data = TrkDataNow);
+    i_out : entity work.olo_formal_axis
+        generic map (
+            Width_g              => Width_g,
+            IsInput_g            => false,
+            HasReady_g           => UseReady_g,
+            ValidLowAfterReset_g => Stages_g > 0
+        )
+        port map (
+            Clk   => Clk,
+            Rst   => Rst,
+            Valid => Out_Valid,
+            Ready => Out_Ready,
+            Data  => Out_Data
+        );
 
-    -- Pipeline can be filled completely
-    c_full : cover {Level = Capacity_c};
+    -- No data loss, duplication or reordering, at most 2 (with ready) or 1 (without) transactions per stage
+    i_transport : entity work.olo_formal_axis_transport
+        generic map (
+            Width_g    => Width_g,
+            Capacity_g => Stages_g * (1 + boolean'pos(UseReady_g))
+        )
+        port map (
+            Clk       => Clk,
+            Rst       => Rst,
+            In_Valid  => In_Valid,
+            In_Ready  => In_Ready,
+            In_Data   => In_Data,
+            Out_Valid => Out_Valid,
+            Out_Ready => Out_Ready,
+            Out_Data  => Out_Data
+        );
 
     -----------------------------------------------------------------------------------------------
     -- UseReady_g = true
@@ -99,12 +86,6 @@ vunit olo_base_pl_stage_vu (olo_base_pl_stage(rtl)) {
                 end if;
             end if;
         end process;
-
-        -- Output is empty after reset
-        p_rst : assert always Rst -> next (not Out_Valid);
-
-        -- AXI-S compliant output: Valid and Data stable until handshake
-        p_out_stable : assert always (Out_Valid and not Out_Ready and not Rst) -> next (Out_Valid and stable(Out_Data));
 
         -- Full throughput: In_Ready asserted after Out_Ready was asserted for Stages_g cycles
         p_thru : assert always (RdyCnt = Stages_g) -> In_Ready;
@@ -137,9 +118,6 @@ vunit olo_base_pl_stage_vu (olo_base_pl_stage(rtl)) {
 
         -- Back-pressure is not supported without ready
         a_out_rdy : assume always Out_Ready;
-
-        -- Output is empty after reset
-        p_rst : assert always Rst -> next (not Out_Valid);
 
         -- Fixed latency of Stages_g cycles
         p_lat : assert always (NoRstCnt = Stages_g) -> (Out_Valid = VldDly(Stages_g-1));
