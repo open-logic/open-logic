@@ -53,18 +53,27 @@ description: Add formal verification (SymbiYosys, GHDL, PSL) to an Open Logic en
    - Guarantees such as "no back-pressure while dropping"
 3. Collect structural guarantees that properties cannot check (e.g. "registered outputs")
 
-### 5. Summary and Classification (with the user)
+### 5. Summary and Classification (Maintainer, with the user)
 
-1. Present a table of all doc-derived properties
+1. Maintainer pre-classification (see [Roles](#roles))
+   - Read `formal/decisions.md` (if it exists) and the docs and property tables of sibling entities
+     (same area, same kind of interface)
+   - Pre-classify every contradiction and every code-derived candidate as A, B, C or "ask"
+   - A and C only if a rule in `formal/decisions.md` or a sibling entity clearly applies, name the rule
+   - B, a conflict with an earlier decision and an ambiguous doc passage are always "ask"
+2. Present a table of all doc-derived properties
    - Columns: property, doc passage (quote), checked (unbounded / bounded)
    - Ask the user to review the interpretation of the doc
-2. For every contradiction (doc-derived property fails), ask the user one by one (AskUserQuestion)
-   - Show the counterexample as cycle table
-   - Options: doc wrong (fix doc, like A), code wrong (B), unspecified (C)
-3. For every code-derived candidate, ask the user one by one (AskUserQuestion)
-   - Show code location and an example
-   - Options: A, B, C (see [Classification](#classification))
-4. List what is not checked (structural guarantees, timing, resources)
+3. Present the pre-classified A and C items in one table (item, class, applied rule), the user may overrule any row
+4. For every item classified "ask", ask the user one by one (AskUserQuestion)
+   - Contradiction: show the counterexample as cycle table, options: doc wrong (fix doc, like A), code wrong (B),
+     unspecified (C)
+   - Code-derived candidate: show code location and an example, options: A, B, C (see
+     [Classification](#classification))
+   - Show the maintainer's recommendation and its reason
+   - Unattended run: append the question to `formal/questions.md` instead, mark the entity blocked, never guess
+5. Append every decision to `formal/decisions.md` (see [Decisions Log](#decisions-log))
+6. List what is not checked (structural guarantees, timing, resources)
 
 ### 6. Apply the Decisions
 
@@ -74,12 +83,25 @@ description: Add formal verification (SymbiYosys, GHDL, PSL) to an Open Logic en
 - C: check only the documented envelope (e.g. "latency 0 or 1 cycles"), never the current exact behavior
 - Doc wrong: fix the doc, keep the property
 
-### 7. Sanity Check
+### 7. Review and Sanity Check (Reviewer)
 
-1. Use the skill `olo-formal-permutations`
-2. Every assertion must fail for at least one injected bug
+1. Independent review of the properties in a fresh context (see [Roles](#roles))
+   - Every documented behavior has a property and the property matches the quoted doc passage
+   - Every assumption is justified by the doc or the protocol standard
+   - No property is vacuous (see [Covers and Vacuity](#covers-and-vacuity))
+2. Use the skill `olo-formal-permutations`
+3. Every assertion must fail for at least one injected bug
+4. Findings go back to the engineer, the reviewer does not edit the properties
 
-### 8. Finish
+### 8. Consistency Check (Maintainer)
+
+1. Compare with the other formally verified entities
+   - Level of detail of the doc additions (is something documented here that is deliberately left open elsewhere?)
+   - Property naming, `-- Source:` markers and the property table in `doc/Formal.md`
+   - Handling of the same situation (e.g. latency, drop, reset) in sibling entities
+2. Inconsistency: fix it, or log a new rule in `formal/decisions.md` if the difference is intended
+
+### 9. Finish
 
 1. Update [doc/Formal.md](../../../doc/Formal.md)
    - Entry in the table of formally verified entities
@@ -92,6 +114,35 @@ description: Add formal verification (SymbiYosys, GHDL, PSL) to an Open Logic en
 4. Lint: VSG for changed `formal/vhdl/*.vhd`, markdownlint for changed `*.md`
 5. Commit (author is the human developer, no co-authorship), push, check the `Formal-Check` workflow
 6. Report to the user: runtime per job, bounded properties, open issues, not checked behavior
+
+## Roles
+
+The workflow is run by three roles. Batch mode across the library (orchestrator, ledger, usage budget) is described in
+[formal/multi-agent-plan.md](../../../formal/multi-agent-plan.md).
+
+| Role                  | Steps         | Task                                                                          |
+| --------------------- | ------------- | ----------------------------------------------------------------------------- |
+| Verification engineer | 1-4, 6, 9     | Properties from the doc, runs, debugging, collects contradictions and gaps    |
+| Maintainer            | 5, 8          | Classifies A/B/C consistently, guards consistency with the other entities     |
+| Reviewer              | 7             | Independent review (fresh context) and mutation gate                          |
+
+- Run each role as a subagent if the Agent tool is available, otherwise as a separate pass with its own instructions
+  and without the reasoning of the previous role
+- The reviewer should use a different (or stronger) model than the engineer if available, a fresh context and an
+  adversarial brief (find what the properties fail to prove) matter more than the model
+- Roles exchange results through files, not through each other
+- The maintainer decides A and C only where a logged rule applies, B always goes to the user (it opens a GitHub issue)
+- The same roles run when formal checks are added for a new entity
+
+## Decisions Log
+
+`formal/decisions.md` keeps the decisions consistent across entities and sessions. Create it if it does not exist.
+The maintainer reads it before every classification and appends to it afterwards.
+
+- One entry per decision: rule (general wording), class (A, B or C), rationale, entity and date of the first decision
+- Write the rule so that it applies to other entities (e.g. "Exact latency is C, document only the envelope")
+- Never delete an entry, a changed rule is a new entry that references the old one
+- A situation that conflicts with an entry is a question for the user
 
 ## Classification
 
