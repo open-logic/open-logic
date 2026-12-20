@@ -29,7 +29,7 @@ Rules:
 Consistency is kept by a persisted decisions log, not by one long-lived agent (agent memory degrades as the context
 fills and is lost at the end of a session). Every maintainer call reads the log and appends to it.
 
-The maintainer does two jobs for every entity, including new entities:
+The maintainer does three jobs for every entity, including new entities:
 
 1. **Classification (skill step 5).** Pre-classify every contradiction and code-derived candidate as A, B or C
    (see the classification table in the skill), by comparing with:
@@ -37,6 +37,9 @@ The maintainer does two jobs for every entity, including new entities:
    - sibling entities (level of doc detail, what they document, what they leave open)
 2. **Consistency check (skill step 8).** Check the doc additions, the property table in `doc/Formal.md` and the
    property naming against other verified entities.
+3. **Reuse (skill steps 5 and 8).** Find property patterns and model parts that repeat across entities or are
+   generic (e.g. AXI-S rules), and propose reusable checkers in `formal/vhdl/`. Candidates are recorded in the
+   section "Reuse candidates" of `formal/decisions.md`.
 
 What the maintainer may decide alone, and what it may not:
 
@@ -46,6 +49,7 @@ What the maintainer may decide alone, and what it may not:
 | C: unspecified, may change                   | Yes, if the log has a matching rule | Otherwise                            |
 | B: wrong (code or doc)                       | Never                               | Always (it opens a GitHub issue)     |
 | Conflict with an earlier decision            | Never                               | Always                               |
+| Change of a checker that other entities use  | Never                               | Always (refactoring, rerun all jobs) |
 | Doc interpretation is ambiguous              | Never                               | Always                               |
 
 Reason for "B always needs the user": the skill defines the user's answer B as the approval to open the issue. An
@@ -61,7 +65,8 @@ Checks:
 1. Every documented behavior has a property, and the property matches the quoted doc passage.
 2. Every assumption is justified by the doc or the protocol standard.
 3. No property is vacuous (all covers reachable, see "Covers and Vacuity" in the skill).
-4. Mutation gate: run `olo-formal-permutations`. Every assertion fails for at least one injected bug. Every
+4. Existing reusable checkers are used wherever they apply.
+5. Mutation gate: run `olo-formal-permutations`. Every assertion fails for at least one injected bug. Every
    non-equivalent mutant is detected.
 
 The reviewer reports findings. The engineer fixes them. The reviewer does not edit the properties.

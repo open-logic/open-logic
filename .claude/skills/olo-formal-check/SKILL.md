@@ -72,8 +72,9 @@ description: Add formal verification (SymbiYosys, GHDL, PSL) to an Open Logic en
      [Classification](#classification))
    - Show the maintainer's recommendation and its reason
    - Unattended run: append the question to `formal/questions.md` instead, mark the entity blocked, never guess
-5. Append every decision to `formal/decisions.md` (see [Decisions Log](#decisions-log))
-6. List what is not checked (structural guarantees, timing, resources)
+5. Look for reuse (see [Reuse](#reuse))
+6. Append every decision to `formal/decisions.md` (see [Decisions Log](#decisions-log))
+7. List what is not checked (structural guarantees, timing, resources)
 
 ### 6. Apply the Decisions
 
@@ -99,7 +100,8 @@ description: Add formal verification (SymbiYosys, GHDL, PSL) to an Open Logic en
    - Level of detail of the doc additions (is something documented here that is deliberately left open elsewhere?)
    - Property naming, `-- Source:` markers and the property table in `doc/Formal.md`
    - Handling of the same situation (e.g. latency, drop, reset) in sibling entities
-2. Inconsistency: fix it, or log a new rule in `formal/decisions.md` if the difference is intended
+2. Check for reuse (see [Reuse](#reuse))
+3. Inconsistency: fix it, or log a new rule in `formal/decisions.md` if the difference is intended
 
 ### 9. Finish
 
@@ -123,7 +125,7 @@ The workflow is run by three roles. Batch mode across the library (orchestrator,
 | Role                  | Steps         | Task                                                                          |
 | --------------------- | ------------- | ----------------------------------------------------------------------------- |
 | Verification engineer | 1-4, 6, 9     | Properties from the doc, runs, debugging, collects contradictions and gaps    |
-| Maintainer            | 5, 8          | Classifies A/B/C consistently, guards consistency with the other entities     |
+| Maintainer            | 5, 8          | Classifies A/B/C consistently, guards consistency and reuse across entities   |
 | Reviewer              | 7             | Independent review (fresh context) and mutation gate                          |
 
 - Run each role as a subagent if the Agent tool is available, otherwise as a separate pass with its own instructions
@@ -133,6 +135,20 @@ The workflow is run by three roles. Batch mode across the library (orchestrator,
 - Roles exchange results through files, not through each other
 - The maintainer decides A and C only where a logged rule applies, B always goes to the user (it opens a GitHub issue)
 - The same roles run when formal checks are added for a new entity
+
+## Reuse
+
+The maintainer looks for parts that should be shared instead of written again per entity, like
+`olo_formal_axis` for valid/ready interfaces (see [Reusable Checkers](#reusable-checkers)).
+
+- An existing checker applies but the entity does not use it: use it
+- The same property pattern or model part appears in two or more entities, or is clearly generic (protocol rules,
+  handshake behavior, level counting, status flag rules): propose a new reusable checker in `formal/vhdl/`
+- Copied code between `*.psl` files is a reuse candidate
+- Record candidates in the section "Reuse candidates" of `formal/decisions.md` (pattern, entities, proposal)
+- A new checker used only by the current entity is part of the entity work
+- Changing or adding a checker that other entities use, or moving their properties onto it, is a refactoring:
+  propose it to the user, never do it alone, and rerun the formal jobs of all affected entities afterwards
 
 ## Decisions Log
 
