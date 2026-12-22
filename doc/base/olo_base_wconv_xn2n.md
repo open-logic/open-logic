@@ -17,7 +17,7 @@ VHDL Source: [olo_base_wconv_xn2n](../../src/base/vhdl/olo_base_wconv_xn2n.vhd)
 This component implements a data width conversion from a multiple N-bits to a N-bits. The sample rate (_Valid_ pulse
 rate) is increased accordingly. The width conversion implements AXI-S handshaking signals to handle back-pressure.
 
-The width conversion does support back-to-back conversions (_Out_Valid/In_ready_ can stay high all the time).
+The width conversion does support back-to-back conversions (_Out_Valid/In_Ready_ can stay high all the time).
 
 This block can also be used for _Parallel to TDM_ conversion (see [Conventions](../Conventions.md))
 
