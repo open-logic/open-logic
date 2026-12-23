@@ -102,7 +102,7 @@ package olo_fix_pkg is
         fmt      : FixFormat_t) return RealArray_t;
 
     -- Read a complete fixed-point stimuli file (given by its path) and return all samples as a
-    -- comma-separated string of real values (e.g. "0.1, 1.0e2"). The header is checked against fmt.
+    -- comma-separated string of real values (e.g. "1.0e-1,1.0e2"). The header is checked against fmt.
     impure function fixFileReadString (
         filePath : string;
         fmt      : FixFormat_t) return string;
@@ -316,22 +316,9 @@ package body olo_fix_pkg is
         filePath : string;
         fmt      : FixFormat_t) return string is
         constant Values_c : RealArray_t := fixFileReadReal(filePath, fmt);
-        variable Line_v   : line;
     begin
-        -- Empty file -> empty string
-        if Values_c'length = 0 then
-            return "";
-        end if;
-
-        -- Build the comma-separated list of real values
-        for i in Values_c'range loop
-            if i /= Values_c'low then
-                write(Line_v, string'(", "));
-            end if;
-            write(Line_v, real'image(Values_c(i)));
-        end loop;
-
-        return Line_v.all;
+        -- toString() prints 17 digits on all tools (unlike real'image() which is tool dependent)
+        return toString(Values_c);
     end function;
 
 end package body;

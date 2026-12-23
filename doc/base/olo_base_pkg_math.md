@@ -167,17 +167,35 @@ given below:
   - "1.234, -1.234e3, +5.67E-12"
   - Values separated by comma (,) and NO brackets
 
+The conversion to real evaluates the 17 most significant digits. It is correctly rounded if the value can be written as
+an integer of up to 15 digits multiplied by `10**E` with `-22 <= E <= 22` and within a few LSBs otherwise.
+
+The supported range is 1e-100 <= |value| < 1e100 (and zero). Values with a smaller magnitude return zero. Values with a
+larger magnitude are saturated to _real'high_ / _real'low_ and an error is reported in simulation.
+
 ### toString()
 
-This function converts a real array into a comma-separated string. It is the inverse of _fromString()_
-and produces a string that _fromString()_ can parse back into an equivalent real array.
+This function converts a real or a real array into a string. It is the inverse of _fromString()_: _fromString()_ parses
+the string back into the same value(s) within a few LSBs. Fixed-point values of formats up to 51 bits (incl. sign) are
+hence recovered exactly after quantization to their format (e.g. with _cl_fix_from_real()_).
 
 ```vhdl
+function toString(input : real) return string;
 function toString(input : RealArray_t) return string;
 ```
 
-The elements are separated by a comma (,) without brackets, matching the format expected by
-_fromString()_ (e.g. "1.234, -1.234e3, +5.67E-12") and by Open Logic generics. An empty array returns an empty string.
+Reals are converted to 17 significant digits in exponential notation, trailing zeros are removed (e.g. "3.0e0",
+"1.2339999999999999e2"). 17 is the minimum number of digits that identifies every double precision value
+uniquely. The digits are calculated in _real_ arithmetic, so the last digit is not always correctly rounded.
+
+The supported range is the same as for _fromString()_: 1e-100 <= |value| < 1e100 (and zero). Values with a smaller
+magnitude are converted to "0.0". For values with a larger magnitude, _real'image()_ is returned (tool dependent
+precision) and an error is reported in simulation.
+
+The elements of arrays are separated by a comma (,) without brackets, matching the format expected by
+_fromString()_ (e.g. "1.234e0,-1.234e3,5.67e-12") and by Open Logic generics. An empty array returns an empty string.
+
+Note: _real'image()_ is not used because its precision is tool dependent (e.g. Questa only prints 7 significant digits).
 
 ### minArray() / maxArray()
 

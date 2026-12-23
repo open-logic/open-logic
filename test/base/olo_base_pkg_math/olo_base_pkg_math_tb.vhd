@@ -46,6 +46,11 @@ begin
         variable IntArr_v                           : IntegerArray_t(0 to 3);
         variable BoolArr_v                          : BoolArray_t(0 to 3);
         variable RealArr4_v, RealArr4B_v            : RealArray_t(0 to 3);
+        variable Seed1_v                            : positive       := 1;
+        variable Seed2_v                            : positive       := 2;
+        variable Rand_v                             : real;
+        variable Real_v                             : real;
+        variable Exp_v                              : integer;
     begin
         test_runner_setup(runner, runner_cfg);
 
@@ -236,6 +241,101 @@ begin
                 check_equal(fromString("-13.3e2"), -13.3e2,   "fromString(-13.3e2)", 0.001e-6);
                 check_equal(fromString("12.2E-3"), 12.2E-3,   "fromString(12.2E-3)", 0.001e-6);
 
+            elsif run("fromString-real-precision") then
+                -- Correctly rounded (exact) for up to 15 significant digits and decimal exponents within +/-22
+                check_equal(fromString("0.1"), 0.1, "exact 0.1", 0.0);
+                check_equal(fromString(".5"), 0.5, "exact .5", 0.0);
+                check_equal(fromString("  +7"), 7.0, "exact +7", 0.0);
+                check_equal(fromString("1e3"), 1000.0, "exact 1e3", 0.0);
+                check_equal(fromString("1.5E+2"), 150.0, "exact 1.5E+2", 0.0);
+                check_equal(fromString("0"), 0.0, "exact 0", 0.0);
+                check_equal(fromString("-0.000"), 0.0, "exact -0.000", 0.0);
+                check_equal(fromString("4294967296.5"), 2.0**32 + 0.5, "exact 2**32+0.5", 0.0);
+                check_equal(fromString("0.000000000000000000000000000000000000000000000000001e+50"), 0.1, "shifted 0.1", 0.0);
+                -- More than 17 digits (only the first 17 digits are evaluated), the result is within a few LSBs
+                check_equal(fromString("-0.0012964308261871337890625"), -87002.0 / 2.0**26, "26 bit fraction",
+                            87002.0 / 2.0**26 * 1.0e-15);
+                check_equal(fromString("0.007812499999999999132638262011596452794037759304046630859375"),
+                            (2.0**53 - 1.0) * 2.0**(-60), "53 bit fraction", 2.0**(-7) * 1.0e-15);
+                check_equal(fromString("20370359763344860862684456884093781610514683936659362506361404493543812997633367" &
+                                       "06183397376"),
+                            2.0**300, "2**300", 2.0**300 * 1.0e-15);
+                check_equal(fromString("9007199254740993." & (1 to 784 => '0') & "1"), 2.0**53, "many digits", 0.0);
+                -- Range limits (magnitudes < 1e-100 return zero)
+                check_equal(fromString("1.0e-100") / 1.0e-100, 1.0, "1.0e-100", 1.0e-15);
+                check_equal(fromString("-9.9e99") / 9.9e99, -1.0, "-9.9e99", 1.0e-15);
+                check_equal(fromString("9.9e-101"), 0.0, "too small", 0.0);
+                check_equal(fromString("1.0e-500"), 0.0, "much too small", 0.0);
+
+            elsif run("fromString-real-overflow") then
+                -- Values with a magnitude >= 1e100 are saturated (and an error is reported, the test runs with
+                -- vhdl_assert_stop_level = failure)
+                check_equal(fromString("1.0e400"), real'high, "overflow exponent", 0.0);
+                check_equal(fromString("-1.0e400"), real'low, "overflow exponent negative", 0.0);
+                check_equal(fromString("1.0e100"), real'high, "overflow 1e100", 0.0);
+                check_equal(fromString("-99999999999999999999" & (1 to 81 => '0')), real'low, "overflow digits", 0.0);
+                check_equal(fromString("1.7976931348623159e308"), real'high, "overflow 2**1024", 0.0);
+                check_equal(fromString("1" & (1 to 805 => '0')), real'high, "overflow many digits", 0.0);
+
+            elsif run("toString-real") then
+                check_equal(toString(0.0), "0.0", "toString(0.0)");
+                check_equal(toString(3.0), "3.0e0", "toString(3.0)");
+                check_equal(toString(-0.5), "-5.0e-1", "toString(-0.5)");
+                check_equal(toString(0.1), "1.0e-1", "toString(0.1)");
+                check_equal(toString(123.4), "1.2339999999999999e2", "toString(123.4)");
+                check_equal(toString(2.0**60), "1.152921504606847e18", "toString(2**60)");
+                check_equal(toString(-87002.0 / 2.0**26), "-1.2964308261871337e-3", "toString(26 bit fraction)");
+                -- For decimal exponents beyond +/-22 the last digit is tool dependent (10.0**e is not exact)
+                Real_v := fromString(toString(1.0e99));
+                check_equal(Real_v / 1.0e99, 1.0, "toString(1.0e99)", 1.0e-15);
+                Real_v := fromString(toString(1.0e-79));
+                check_equal(Real_v / 1.0e-79, 1.0, "toString(1.0e-79)", 1.0e-15);
+                -- Value where the decade is corrected after log10
+                check_equal(toString(1.0e-21), "9.9999999999999982e-22", "toString(1.0e-21)");
+                -- Out of the supported range (|value| < 1e100): smaller values are zero, larger values use real'image()
+                -- and report an error (the test runs with vhdl_assert_stop_level = failure)
+                check_equal(toString(-9.9e-101), "0.0", "toString(-9.9e-101)");
+                check_equal(toString(1.0e100), real'image(1.0e100), "toString(1.0e100)");
+                check_equal(toString(0.5531927169398207), "5.531927169398207e-1", "toString(0.5531927169398207)");
+
+            elsif run("toString-fromString-roundtrip") then
+
+                -- Random doubles (53 bit mantissa, full supported range) must survive the round trip within a few LSBs
+                for i in 0 to 999 loop
+                    uniform(Seed1_v, Seed2_v, Rand_v);
+                    Real_v := floor(Rand_v * 2.0**26) * 2.0**27;
+                    uniform(Seed1_v, Seed2_v, Rand_v);
+                    Real_v := Real_v + floor(Rand_v * 2.0**27);
+                    uniform(Seed1_v, Seed2_v, Rand_v);
+                    Exp_v  := integer(floor(Rand_v * 659.0)) - 380; -- 2**-327 ... 2**332
+                    if Exp_v >= 0 then
+                        Real_v := Real_v * 2.0**Exp_v;
+                    else
+                        Real_v := Real_v / 2.0**(-Exp_v);
+                    end if;
+                    uniform(Seed1_v, Seed2_v, Rand_v);
+                    if Rand_v < 0.5 then
+                        Real_v := -Real_v;
+                    end if;
+                    check_equal(fromString(toString(Real_v)), Real_v, "round-trip " & toString(Real_v),
+                                abs(Real_v) * 2.0e-15);
+                end loop;
+
+            elsif run("toString-fromString-fixed-point") then
+
+                -- Fixed-point values (up to 51 bits incl. sign) are recovered exactly after quantization to their format
+                for i in 0 to 999 loop
+                    uniform(Seed1_v, Seed2_v, Rand_v);
+                    Real_v := floor(Rand_v * 2.0**24) * 2.0**26;
+                    uniform(Seed1_v, Seed2_v, Rand_v);
+                    Real_v := Real_v + floor(Rand_v * 2.0**26);
+                    uniform(Seed1_v, Seed2_v, Rand_v);
+                    Exp_v  := integer(floor(Rand_v * 61.0)); -- fractional bits
+                    Real_v := Real_v / 2.0**Exp_v;
+                    check_true(abs(fromString(toString(Real_v)) - Real_v) < 2.0**(-Exp_v - 1),
+                               "fixed-point round-trip " & toString(Real_v));
+                end loop;
+
             elsif run("fromString-RealArray_t") then
                 RealArrA_v := fromString("0.1, -0.3e-2");
                 check_equal(RealArrA_v(0), 0.1,           "fromString(RealArray_t) - 0", 0.001e-6);
@@ -268,6 +368,8 @@ begin
                 end loop;
 
             elsif run("maxArray-int") then
+                -- Empty array returns zero
+                check_equal(maxArray(IntArr_v(0 to -1)), 0, "maxArray(empty)");
                 IntArr_v := (1,
                              -3,
                              4,
@@ -281,6 +383,8 @@ begin
                 check_equal(maxArray(IntArr_v), -2, "maxArray(IntArr_v) all negative");
 
             elsif run("maxArray-real") then
+                -- Empty array returns zero
+                check_equal(maxArray(RealArr4_v(0 to -1)), 0.0, "maxArray(empty)", 0.0);
                 RealArr4_v := (0.1,
                                -0.3,
                                1.4,
@@ -294,6 +398,8 @@ begin
                 check_equal(maxArray(RealArr4_v), -0.25, "maxArray(RealArr4_v) all negative");
 
             elsif run("minArray-int") then
+                -- Empty array returns zero
+                check_equal(minArray(IntArr_v(0 to -1)), 0, "minArray(empty)");
                 IntArr_v := (1,
                              -3,
                              4,
@@ -307,6 +413,8 @@ begin
                 check_equal(minArray(IntArr_v), 3, "minArray(IntArr_v) all positive");
 
             elsif run("minArray-real") then
+                -- Empty array returns zero
+                check_equal(minArray(RealArr4_v(0 to -1)), 0.0, "minArray(empty)", 0.0);
                 RealArr4_v := (0.1,
                                -0.3,
                                1.4,

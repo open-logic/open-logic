@@ -8,7 +8,8 @@
 
 ### Added Features
 
-- None
+- _olo_base_pkg_math_: Added _toString()_ for _real_ (17 significant digits)
+  - Contributed by: [obruendl](https://github.com/obruendl)
 
 ### Backward Compatible Changes
 
@@ -65,6 +66,11 @@
     above ~1.07 GHz)
   - _maxArray()_ returned 0 for arrays with only negative values and _minArray()_ returned 0 for arrays with only
     positive values
+  - _fromString()_ was imprecise for values with many digits and overflowed for integer parts of 2^31 or more. It is
+    now precise within a few LSBs for magnitudes between 1e-100 and 1e100.
+  - _toString()_ used _real'image()_, which only prints 7 significant digits in Questa. Coefficients passed through
+    it lost precision (e.g. _olo_fix_fir_dec_semi_chtdm_ with coefficients of more than ~23 bits in Questa). It now
+    prints 17 significant digits on all tools.
   - Contributed by: [obruendl](https://github.com/obruendl)
 
 - Fixed _flattenStlvArray()_ and _unflattenStlvArray()_ in _olo_base_pkg_array_ for arrays/vectors not starting at

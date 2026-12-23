@@ -337,6 +337,12 @@ def add_configs(olo_tb):
                     }
                     named_config(tb, generics)
 
+    ### olo_base_pkg_math ###
+    # Out of range values for fromString() intentionally trigger the simulation error of the package.
+    # Per test options are not possible (run_all_in_same_sim), all checks of the TB are VUnit checks.
+    tb = olo_tb.test_bench('olo_base_pkg_math_tb')
+    tb.set_sim_option('vhdl_assert_stop_level', 'failure')
+
     ### olo_base_pkg_crc ###
     pkg_crc_tb = 'olo_base_pkg_crc_tb'
     tb = olo_tb.test_bench(pkg_crc_tb)

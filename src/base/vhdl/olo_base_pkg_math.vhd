@@ -135,11 +135,14 @@ package olo_base_pkg_math is
 
     function fromStdl (input : std_logic) return integer;
 
-    -- convert string to real
+    -- convert string to real (supported range: 1e-100 <= |value| < 1e100)
     function fromString (input : string) return real;
 
     -- convert string  to real array
     function fromString (input : string) return RealArray_t;
+
+    -- convert real to a string with 17 significant digits (inverse of fromString, same range)
+    function toString (input : real) return string;
 
     -- convert real array to a comma-separated string (inverse of fromString)
     function toString (input : RealArray_t) return string;
@@ -516,16 +519,20 @@ package body olo_base_pkg_math is
     end function;
 
     -- convert string to real
+    -- The 17 most significant digits are evaluated (more digits do not add information for a double). The result is
+    -- correctly rounded if the value is an integer of up to 15 digits times 10**E with |E| <= 22, otherwise it is
+    -- within a few LSBs. Supported range: 1e-100 <= |value| < 1e100. Smaller values return zero, larger values saturate.
     function fromString (input : string) return real is
-        constant Nbsp_c       : character := character'val(160);
-        variable Idx_v        : integer   := input'low;
-        variable IsNeg_v      : boolean   := false;
-        variable ValInt_v     : integer   := 0;
-        variable ValFrac_v    : real      := 0.0;
-        variable FracDigits_v : integer   := 0;
-        variable Exp_v        : integer   := 0;
-        variable ExpNeg_v     : boolean   := false;
-        variable ValAbs_v     : real      := 0.0;
+        constant Nbsp_c   : character := character'val(160);
+        variable Idx_v    : integer   := input'low;
+        variable IsNeg_v  : boolean   := false;
+        variable Mant_v   : real      := 0.0;   -- Significant digits as integer
+        variable Digits_v : natural   := 0;     -- Number of significant digits in Mant_v
+        variable Exp10_v  : integer   := 0;     -- Value = Mant_v * 10**Exp10_v
+        variable Exp_v    : integer   := 0;
+        variable ExpNeg_v : boolean   := false;
+        variable Msd_v    : integer;            -- Decimal exponent of the most significant digit
+        variable Abs_v    : real      := 0.0;
     begin
 
         -- skip leading white-spaces (space, non-breaking space or horizontal tab)
@@ -539,10 +546,17 @@ package body olo_base_pkg_math is
             Idx_v   := Idx_v + 1;
         end if;
 
-        -- Parse Integer
+        -- Parse Integer (digits beyond the 17th only increase the exponent)
         while (Idx_v <= input'high) and (input(Idx_v) <= '9') and (input(Idx_v) >= '0') loop
-            ValInt_v := ValInt_v * 10 + (character'pos(input(Idx_v)) - character'pos('0'));
-            Idx_v    := Idx_v + 1;
+            if Digits_v < 17 then
+                Mant_v := Mant_v * 10.0 + real(character'pos(input(Idx_v)) - character'pos('0'));
+                if Mant_v > 0.0 then
+                    Digits_v := Digits_v + 1;
+                end if;
+            else
+                Exp10_v := Exp10_v + 1;
+            end if;
+            Idx_v := Idx_v + 1;
         end loop;
 
         -- Check decimal point
@@ -550,11 +564,16 @@ package body olo_base_pkg_math is
             if input(Idx_v) = '.' then
                 Idx_v := Idx_v + 1;
 
-                -- Parse Fractional
+                -- Parse Fractional (digits beyond the 17th are ignored)
                 while (Idx_v <= input'high) and (input(Idx_v) <= '9') and (input(Idx_v) >= '0') loop
-                    ValFrac_v    := ValFrac_v * 10.0 + real((character'pos(input(Idx_v)) - character'pos('0')));
-                    FracDigits_v := FracDigits_v + 1;
-                    Idx_v        := Idx_v + 1;
+                    if Digits_v < 17 then
+                        Mant_v  := Mant_v * 10.0 + real(character'pos(input(Idx_v)) - character'pos('0'));
+                        Exp10_v := Exp10_v - 1;
+                        if Mant_v > 0.0 then
+                            Digits_v := Digits_v + 1;
+                        end if;
+                    end if;
+                    Idx_v := Idx_v + 1;
                 end loop;
 
             end if;
@@ -583,12 +602,30 @@ package body olo_base_pkg_math is
             end if;
         end if;
 
-        -- Return
-        ValAbs_v := (real(ValInt_v) + ValFrac_v / 10.0**real(FracDigits_v)) * 10.0**real(Exp_v);
-        if IsNeg_v then
-            return -ValAbs_v;
+        -- Calculate value (10**Exp10_v is exact for |Exp10_v| <= 22, i.e. the result is correctly rounded)
+        Exp10_v := Exp10_v + Exp_v;
+        Msd_v   := Digits_v - 1 + Exp10_v;
+        if Mant_v = 0.0 or Msd_v < -100 then
+            Abs_v := 0.0;
+        elsif Msd_v >= 100 then
+            -- synthesis translate_off
+            assert false
+                -- errorMessage() cannot be used to avoid cyclic dependency between olo_base_pkg_math and olo_base_pkg_string
+                report "olo_base_pkg_math.fromString() - Value out of supported range (|value| < 1e100): " & input
+                severity error;
+            -- synthesis translate_on
+            Abs_v := real'high;
+        elsif Exp10_v >= 0 then
+            Abs_v := Mant_v * 10.0**Exp10_v;
         else
-            return ValAbs_v;
+            Abs_v := Mant_v / 10.0**(-Exp10_v);
+        end if;
+
+        -- Return
+        if IsNeg_v then
+            return -Abs_v;
+        else
+            return Abs_v;
         end if;
     end function;
 
@@ -620,6 +657,61 @@ package body olo_base_pkg_math is
         return Array_v;
     end function;
 
+    -- *** convert real to string ***
+    -- real'image() is not used because its precision is tool dependent (e.g. Questa only prints 7
+    -- significant digits). 17 is the minimum number of digits that identifies every double precision
+    -- value uniquely: ceil(1 + 53*log10(2)) = 17 for a 53 bit mantissa. With 16 digits, some
+    -- neighbouring doubles map to the same string. More digits do not add information.
+    function toString (input : real) return string is
+        variable Abs_v   : real    := abs(input);
+        variable Exp10_v : integer := 0;
+        variable Dig_v   : natural;
+        variable Str_v   : string(1 to 18);
+        variable Last_v  : natural := 3;
+    begin
+        -- Supported range: 1e-100 <= |value| < 1e100 (smaller values are returned as zero like in fromString)
+        if Abs_v < 1.0e-100 then
+            return "0.0";
+        elsif Abs_v >= 1.0e100 then
+            -- synthesis translate_off
+            assert false
+                -- errorMessage() cannot be used to avoid cyclic dependency between olo_base_pkg_math and olo_base_pkg_string
+                report "olo_base_pkg_math.toString() - Value out of supported range (|value| < 1e100): " &
+                       real'image(input)
+                severity error;
+            -- synthesis translate_on
+            return real'image(input);
+        end if;
+
+        -- Normalize to 1.0 <= Abs_v < 10.0 (rounding can lead to slightly below 1.0 for values just below a power of
+        -- ten, slightly above 10.0 is handled by the min() during digit extraction)
+        Exp10_v := integer(floor(log10(Abs_v)));
+        if Exp10_v >= 0 then
+            Abs_v := Abs_v / 10.0**Exp10_v;
+        else
+            Abs_v := Abs_v * 10.0**(-Exp10_v);
+        end if;
+        if Abs_v < 1.0 then
+            Abs_v   := Abs_v * 10.0;
+            Exp10_v := Exp10_v - 1;
+        end if;
+
+        -- Extract 17 digits into Str_v(2 to 18), remember the last non-zero digit
+        for i in 2 to 18 loop
+            Dig_v    := min(integer(floor(Abs_v)), 9); -- min() because rounding may lead to 10.0
+            Abs_v    := (Abs_v - real(Dig_v)) * 10.0;
+            Str_v(i) := character'val(character'pos('0') + Dig_v);
+            if Dig_v /= 0 then
+                Last_v := max(Last_v, i);
+            end if;
+        end loop;
+
+        -- Format as [-]d.ddde[-]x (trailing zeros removed, at least one digit after the decimal point)
+        Str_v(1) := Str_v(2);
+        Str_v(2) := '.';
+        return choose(input < 0.0, "-", "") & Str_v(1 to Last_v) & "e" & integer'image(Exp10_v);
+    end function;
+
     -- *** convert real array to a comma-separated string ***
     function toString (input : RealArray_t) return string is
     begin
@@ -627,9 +719,9 @@ package body olo_base_pkg_math is
         if input'length = 0 then
             return "";
         elsif input'length = 1 then
-            return real'image(input(input'low));
+            return toString(input(input'low));
         else
-            return real'image(input(input'low)) & "," & toString(input(input'low + 1 to input'high));
+            return toString(input(input'low)) & "," & toString(input(input'low + 1 to input'high));
         end if;
     end function;
 
