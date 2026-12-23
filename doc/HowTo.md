@@ -495,6 +495,12 @@ python3 run.py --nvc        # For NVC
 Tip: For faster runtimes, you may want to use multiple threads to execute simulations. This can be achieved by adding
 the argument `-p 16` (16 is the number of threads, you may use any other number fitting your CPU).
 
+Tip: Modelsim/QuestaSim may crash when several thousand simulations are executed in one run, because all simulations of
+a thread are executed in the same simulator process. To avoid this, add the argument `--chunked=100` to restart the
+simulator after every 100 simulations (you may use any other number). Simulations are counted per thread and test cases
+sharing one simulation count only once. Without this argument, the simulator is not restarted. The argument is only
+supported for Modelsim/QuestaSim.
+
 You should now see an output indicating that all tests pass. <br>
 
 **Note:** Riviera Pro is not actively maintained and regression-tested by Open Logic due to the unavailability of a free

@@ -12,6 +12,7 @@ import subprocess
 # .. they are in separate files to keep the size of run.py in range
 from test_configs import olo_axi, olo_intf, olo_fix, olo_base, olo_ft
 from codegen import generate as codegen_generate
+import chunked_sim
 
 ########################################################################################################################
 # Code Generators
@@ -76,6 +77,13 @@ cli.parser.add_argument(
     default=False,
     help="Generate compile order list and exit",
 )
+cli.parser.add_argument(
+    "--chunked",
+    type=chunked_sim.chunk_size,
+    default=None,
+    metavar="N",
+    help="Restart the simulator after every N simulations per thread, Modelsim/Questa only (default: no restart)",
+)
 
 args = cli.parse_args()
 
@@ -109,6 +117,12 @@ if os.environ.get('VUNIT_SIMULATOR') == 'rivierapro':
 # Only allow coverage for modelsim or nvc
 if args.coverage and simulator not in ['modelsim', 'nvc']:
     raise Exception("Coverage is only allowed with --modelsim or --nvc.")
+
+# Restart simulator periodically if requested (see chunked_sim.py)
+if args.chunked is not None:
+    if os.environ['VUNIT_SIMULATOR'] != 'modelsim':
+        raise Exception("Chunked simulation is only allowed with --modelsim.")
+    chunked_sim.enable(args.chunked)
 
 # Suppress VUnit "matches testbench name regex but has no runner_cfg" warnings for plain VHDL (non-VUnit)
 # testbenches that are executed through a VUnit wrapper testbench.
