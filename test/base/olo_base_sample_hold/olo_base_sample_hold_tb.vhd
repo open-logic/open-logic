@@ -17,8 +17,6 @@ library vunit_lib;
     context vunit_lib.vc_context;
 
 library olo;
-    use olo.en_cl_fix_pkg.all;
-    use olo.olo_fix_pkg.all;
     use olo.olo_base_pkg_math.all;
 
 ---------------------------------------------------------------------------------------------------
