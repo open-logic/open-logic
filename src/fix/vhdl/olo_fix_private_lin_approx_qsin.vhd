@@ -101,6 +101,10 @@ architecture rtl of olo_fix_private_lin_approx_qsin is
     constant TblWidth_c  : positive         := fixFmtWidthFromString(OffsFmt_c) +
                                                fixFmtWidthFromString(GradFmt_c);
 
+    -- The calculation requires at least one bit more than the table has index bits. Narrower
+    -- inputs are zero padded at the LSB end (pure wiring).
+    constant InPaddedFmt_c : FixFormat_t := (0, -2, max(InFmt_c.F, log2ceil(Points_c) + 3));
+
     -- Table types
     subtype TblEntry_t is std_logic_vector(TblWidth_c - 1 downto 0);
     type Tbl_t is array (0 to Points_c - 1) of TblEntry_t;
@@ -128,10 +132,12 @@ architecture rtl of olo_fix_private_lin_approx_qsin is
     attribute syn_romstyle of Table_v : variable is MemStyle_g;
 
     -- Signals
-    signal AddrA : std_logic_vector(log2ceil(Points_c) - 1 downto 0);
-    signal DataA : TblData_t;
-    signal AddrB : std_logic_vector(log2ceil(Points_c) - 1 downto 0);
-    signal DataB : TblData_t;
+    signal AddrA       : std_logic_vector(log2ceil(Points_c) - 1 downto 0);
+    signal DataA       : TblData_t;
+    signal AddrB       : std_logic_vector(log2ceil(Points_c) - 1 downto 0);
+    signal DataB       : TblData_t;
+    signal In_A_Padded : std_logic_vector(cl_fix_width(InPaddedFmt_c) - 1 downto 0);
+    signal In_B_Padded : std_logic_vector(cl_fix_width(InPaddedFmt_c) - 1 downto 0);
 
 begin
 
@@ -153,8 +159,8 @@ begin
         report errorMessage(EntityName_c, "InFmt_g must be (0, -2, N) - the quarter phase covers " &
                "one quadrant only, i.e. the range [0, 0.25) in rotations")
         severity error;
-    assert cl_fix_width(InFmt_c) > log2ceil(Points_c)
-        report errorMessage(EntityName_c, "InFmt_g must be wider than the table has index bits")
+    assert InFmt_c.F >= 3
+        report errorMessage(EntityName_c, "InFmt_g must have at least three fractional bits")
         severity error;
     -- synthesis translate_on
 
@@ -178,12 +184,16 @@ begin
         end if;
     end process;
 
+    -- *** Input Padding ***
+    In_A_Padded <= cl_fix_resize(In_A, InFmt_c, InPaddedFmt_c, Trunc_s, None_s);
+    In_B_Padded <= cl_fix_resize(In_B, InFmt_c, InPaddedFmt_c, Trunc_s, None_s);
+
     -- *** Component Instantiations ***
 
     -- Port A calculation
     i_calc_a : entity work.olo_fix_lin_approx_calc
         generic map (
-            InFmt_g        => InFmt_g,
+            InFmt_g        => to_string(InPaddedFmt_c),
             OutFmt_g       => OutFmt_g,
             OffsFmt_g      => OffsFmt_c,
             GradFmt_g      => GradFmt_c,
@@ -196,7 +206,7 @@ begin
             Clk        => Clk,
             Rst        => Rst,
             In_Valid   => In_Valid,
-            In_Data    => In_A,
+            In_Data    => In_A_Padded,
             Out_Valid  => Out_Valid,
             Out_Result => Out_A,
             Tbl_Addr   => AddrA,
@@ -208,7 +218,7 @@ begin
 
         i_calc_b : entity work.olo_fix_lin_approx_calc
             generic map (
-                InFmt_g        => InFmt_g,
+                InFmt_g        => to_string(InPaddedFmt_c),
                 OutFmt_g       => OutFmt_g,
                 OffsFmt_g      => OffsFmt_c,
                 GradFmt_g      => GradFmt_c,
@@ -221,7 +231,7 @@ begin
                 Clk        => Clk,
                 Rst        => Rst,
                 In_Valid   => In_Valid,
-                In_Data    => In_B,
+                In_Data    => In_B_Padded,
                 Out_Valid  => open,
                 Out_Result => Out_B,
                 Tbl_Addr   => AddrB,

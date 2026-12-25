@@ -2,6 +2,147 @@
 
 # Changelog
 
+## 4.8.1
+
+23-Dec-2026
+
+### Added Features
+
+- _olo_base_pkg_math_: Added _toString()_ for _real_ (17 significant digits)
+  - Contributed by: [obruendl](https://github.com/obruendl)
+
+### Backward Compatible Changes
+
+- _olo_base_delay_: The minimum value of _BramThreshold_g_ is reduced from 4 to 3. BlockRAM can now be selected
+  automatically for _Delay_g_ = 3 (same as for _Resource_g_ = "BRAM")
+  - Contributed by: [obruendl](https://github.com/obruendl)
+
+- _olo_axi_master_simple_ and _olo_axi_master_full_: Defined the behavior for commands with transfer size zero (which
+  are not supported). Such commands are discarded and lock the affected command interface until reset. An error is
+  reported in simulation.
+  - Contributed by: [obruendl](https://github.com/obruendl)
+
+- Various documentation improvements
+  - Contributed by: [obruendl](https://github.com/obruendl)
+
+### Non Backward Compatible Changes
+
+- None
+
+### Bugfixes (Backward Compatible)
+
+- Fixed multi-master operation of _olo_intf_i2c_master_ with masters running at different SCL frequencies
+  - Clock synchronization according to the I2C specification is now implemented
+  - Contributed by: [obruendl](https://github.com/obruendl)
+
+- Fixed _olo_axi_master_full_ consuming a command without handshake in the first cycle after reset
+  - Contributed by: [obruendl](https://github.com/obruendl)
+
+- Fixed two bugs in _olo_axi_lite_slave_
+  - Unaligned reads presented the unaligned address on _Rb_Addr_ (writes cleared the unused LSBs as documented)
+  - Read data arriving in the last cycle before the read timeout was replaced by an SLVERR response (with
+    _ReadTimeoutClks_g_ = 1 every read failed)
+  - Contributed by: [obruendl](https://github.com/obruendl)
+
+- Fixed _olo_base_reset_gen_ generating a reset pulse one cycle shorter than _RstPulseCycles_g_ for
+  _AsyncResetOutput_g_ = false
+  - Contributed by: [obruendl](https://github.com/obruendl)
+
+- Fixed _olo_base_fifo_packet_ overwriting stored data when a packet was dropped while the FIFO was full
+  - Contributed by: [obruendl](https://github.com/obruendl)
+
+- Fixed _olo_base_cam_ corrupting the stored entry when _Wr_Clear_ was applied with content not stored in _Wr_Addr_
+  - Contributed by: [obruendl](https://github.com/obruendl)
+
+- Fixed _olo_base_strobe_div_ dropping every second strobe for strobes in consecutive cycles with _Latency_g_ = 1
+  - Contributed by: [obruendl](https://github.com/obruendl)
+
+- Fixed _olo_base_strobe_gen_ rejecting ratios between 214'748'000 and the documented limit of 2'147'483'000
+  - Also affected _olo_intf_clk_meas_ for _ClkFrequency_g_ above 214.7 MHz
+  - Contributed by: [obruendl](https://github.com/obruendl)
+
+- Fixed several bugs in _olo_base_pkg_math_
+  - _log2ceil()_ overflowed for arguments above 2^30 (e.g. _olo_intf_clk_meas_ failed for _MaxClkTestFrequency_g_
+    above ~1.07 GHz)
+  - _maxArray()_ returned 0 for arrays with only negative values and _minArray()_ returned 0 for arrays with only
+    positive values
+  - _fromString()_ was imprecise for values with many digits and overflowed for integer parts of 2^31 or more. It is
+    now precise within a few LSBs for magnitudes between 1e-100 and 1e100.
+  - _toString()_ used _real'image()_, which only prints 7 significant digits in Questa. Coefficients passed through
+    it lost precision (e.g. _olo_fix_fir_dec_semi_chtdm_ with coefficients of more than ~23 bits in Questa). It now
+    prints 17 significant digits on all tools.
+  - Contributed by: [obruendl](https://github.com/obruendl)
+
+- Fixed _flattenStlvArray()_ and _unflattenStlvArray()_ in _olo_base_pkg_array_ for arrays/vectors not starting at
+  index 0 (slices)
+  - Contributed by: [obruendl](https://github.com/obruendl)
+
+- Fixed _olo_base_prbs_ failing in simulation (integer overflow) for polynomials of 32 bits or more with the seed MSB
+  set
+  - Contributed by: [obruendl](https://github.com/obruendl)
+
+- Fixed _olo_base_ram_sp_, _olo_base_ram_sdp_ and _olo_base_ram_tdp_ treating _InitFormat_g_ = "none" (lower case)
+  differently from "NONE"
+  - Contributed by: [obruendl](https://github.com/obruendl)
+
+- Fixed the _olo_base_ram_sdp_ constraints not detecting LUTRAM on 7-series devices (Vivado)
+  - Contributed by: [chrbirks](https://github.com/chrbirks)
+
+- Fixed _olo_intf_spi_master_ failing in simulation for _CsHighTime_g_ = 0.0
+  - Contributed by: [obruendl](https://github.com/obruendl)
+
+- Restricted _TransWidth_g_ of _olo_intf_spi_slave_ to >= 2 (1 never worked)
+  - Contributed by: [obruendl](https://github.com/obruendl)
+
+- Fixed two bugs in _olo_fix_bin_div_
+  - Wrong results for unsigned denominators and missing saturation for numerators with many more integer bits than
+    the output (VHDL and Python model)
+  - In _Mode_g_ = "SERIAL", a sample presented in the first cycle after reset was consumed without handshake
+  - Contributed by: [obruendl](https://github.com/obruendl)
+
+- Fixed _olo_fix_mov_avg_ wrapping negative averages for signed inputs and unsigned outputs with
+  _GainCorrType_g_ = "EXACT" (instead of saturating them to zero). Also removed a debug print from the Python model.
+  - Contributed by: [obruendl](https://github.com/obruendl)
+
+- Fixed _olo_fix_cplx_addsub_ asserting _Out_Last_ too early for _RoundReg_g_ or _SatReg_g_ = "AUTO"
+  - Contributed by: [obruendl](https://github.com/obruendl)
+
+- Fixed _olo_fix_fir_dec_ser_chpar_ and _olo_fix_fir_dec_ser_chtdm_ for _MaxRatio_g_ = 1 (no decimation)
+  - Contributed by: [obruendl](https://github.com/obruendl)
+
+- Restricted _MultRegs_g_ of _olo_fix_madd_ to >= 1 (0 never worked)
+  - Also affected _olo_fix_cplx_mult_ and _olo_fix_mix_c2r_ for _IqHandling_g_ = "Parallel"
+  - Contributed by: [obruendl](https://github.com/obruendl)
+
+- Fixed _olo_fix_sin_ for phase inputs with fewer fractional bits than the table index (now zero padded, as
+  documented)
+  - Contributed by: [obruendl](https://github.com/obruendl)
+
+- Fixed _olo_fix_dds_ for phase formats with less than three fractional bits
+  - Contributed by: [obruendl](https://github.com/obruendl)
+
+- Fixed _fixDynShift()_ in _olo_fix_pkg_ losing input bits for shift ranges not containing zero (usage within
+  _Open Logic_ was not affected)
+  - Contributed by: [obruendl](https://github.com/obruendl)
+
+- Fixed several bugs in the _olo_fix_ Python models
+  - _olo_fix_fir_dec_: Calculate exactly instead of in floating point (results were not bit-true for accumulators
+    or intermediate sums wider than 53 bits)
+  - _olo_fix_dds_: Support phase formats wider than 53 bits and inputs of any length
+  - _olo_fix_cplx_mult_, _olo_fix_cplx_addsub_ (and hence _olo_fix_mix_r2c_, _olo_fix_mix_c2r_): Quantize inputs
+    like all other models (results for already quantized inputs are unchanged)
+  - _olo_fix_cosim_: Support formats wider than 53 bits in _write_cosim_file()_
+  - Contributed by: [obruendl](https://github.com/obruendl)
+
+### Reporters
+
+- None
+
+### Contributors
+
+- [chrbirks](https://github.com/chrbirks)
+- [obruendl](https://github.com/obruendl)
+
 ## 4.8.0
 
 11-Nov-2026

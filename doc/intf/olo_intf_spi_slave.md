@@ -43,7 +43,7 @@ The maximum supported _Spi_Sclk_ frequency is 10x less than the _Clk_ frequency 
 
 | Name                      | Type     | Default | Description                                                  |
 | :------------------------ | :------- | ------- | :----------------------------------------------------------- |
-| TransWidth_g              | positive | 32      | Number of bits in every SPI transaction.                     |
+| TransWidth_g              | positive | 32      | Number of bits in every SPI transaction.<br />Must be >= 2. |
 | SpiCpol_g                 | natural  | 0       | SPI clock polarity, see figure in [Overview](#overview).<br />Range: 0 or 1 |
 | SpiCpha_g                 | natural  | 0       | SPI clock phase, see figure in [Overview](#overview).<br />Range: 0 or 1 |
 | LsbFirst_g                | boolean  | false   | **True**: Transactions are LSB first (data bit 0 is sent first).<br />**False**: Transactions are MSB first (data bit 0 is sent last) |

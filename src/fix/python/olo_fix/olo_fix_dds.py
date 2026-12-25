@@ -51,9 +51,11 @@ class olo_fix_dds:
 
         # The phase is rounded to three fractional bits more than the output before the sine
         # calculation. Same rule as in the VHDL entity.
-        self.sin_phase_fmt = FixFormat(0, 0, min(phase_fmt.F, out_fmt.F + 3))
+        # olo_fix_sin requires at least three fractional bits, narrower phases are zero padded
+        self.sin_phase_fmt = FixFormat(0, 0, max(min(phase_fmt.F, out_fmt.F + 3), 3))
         self._sin = olo_fix_sin(self.sin_phase_fmt, out_fmt, round, FixSaturate.None_s)
         self.peak = self._sin.peak
+        self._int_type = np.uint64 if phase_fmt.F <= 64 else object
 
         self.reset()
 
@@ -64,7 +66,7 @@ class olo_fix_dds:
         """
         Reset state of the component (accumulator zero)
         """
-        self._accu = 0.0
+        self._accu = np.uint64(0) if self._int_type is np.uint64 else 0
 
     def next(self, phase_step, phase_offset):
         """
@@ -74,39 +76,56 @@ class olo_fix_dds:
         :param phase_offset: Phase offset in rotations
         :return: Tuple (sine, cosine)
         """
-        # Convert to arrays
-        phase_step = np.atleast_1d(np.asarray(phase_step, dtype=float))
-        phase_offset = np.atleast_1d(np.asarray(phase_offset, dtype=float))
-        if not len(phase_step) == len(phase_offset):
+        # Convert to integers with the LSB of the phase format (wrapping, like the hardware does for any bit pattern)
+        step_int = self._to_int(phase_step)
+        offset_int = self._to_int(phase_offset)
+        if not len(step_int) == len(offset_int):
             raise ValueError("olo_fix_dds: phase_step and phase_offset must have the same length")
 
-        # Quantize inputs (wrapping, like the hardware does for any bit pattern)
-        phase_step = cl_fix_resize(phase_step, self.phase_fmt, self.phase_fmt)
-        phase_offset = cl_fix_resize(phase_offset, self.phase_fmt, self.phase_fmt)
+        # Phase accumulation (vectorized). The accumulator before sample i is the stored accumulator plus all
+        # steps before sample i. For F <= 64, unsigned 64 bit arithmetic is used: it wraps modulo 2^64, which is a
+        # multiple of 2^F, so masking the result is exact for any number of samples. Wider formats use
+        # arbitrary-precision integers.
+        if self._int_type is np.uint64:
+            mask = np.uint64(2**self.phase_fmt.F - 1)
+            with np.errstate(over='ignore'):
+                accu_before = (self._accu + np.cumsum(step_int, dtype=np.uint64) - step_int) & mask
+                phase_int = (accu_before + offset_int) & mask
+                if len(step_int) > 0:
+                    self._accu = (accu_before[-1] + step_int[-1]) & mask
+        else:
+            modulo = 2**self.phase_fmt.F
+            accu_before = (self._accu + np.cumsum(step_int, dtype=object) - step_int) % modulo
+            phase_int = (accu_before + offset_int) % modulo
+            if len(step_int) > 0:
+                self._accu = (accu_before[-1] + step_int[-1]) % modulo
 
-        # Phase accumulation (vectorized, unsigned 64 bit integer arithmetic).
-        # The accumulator before sample i is the stored accumulator plus all steps before sample i.
-        # The sum of N+1 values below 2^F needs F + bit_length(N) bits. Ensure this fits into 64 bits.
-        required_bits = self.phase_fmt.F + len(phase_step).bit_length()
-        if required_bits > 64:
-            raise ValueError(f"olo_fix_dds: {len(phase_step)} samples with phase format {self.phase_fmt} "
-                             f"need {required_bits} bits for the accumulation (max. 64 for the bit-true model). "
-                             f"Split the input into smaller chunks (next() keeps the state).")
-        mask = np.uint64(2**self.phase_fmt.F - 1)
-        step_int = np.asarray(cl_fix_to_integer(phase_step, self.phase_fmt), dtype=np.uint64)
-        offset_int = np.asarray(cl_fix_to_integer(phase_offset, self.phase_fmt), dtype=np.uint64)
-        accu_int = np.uint64(cl_fix_to_integer(self._accu, self.phase_fmt))
-        accu_before = (accu_int + np.cumsum(step_int, dtype=np.uint64) - step_int) & mask
-        phase = cl_fix_from_integer((accu_before + offset_int) & mask, self.phase_fmt)
-        if len(step_int) > 0:
-            self._accu = cl_fix_from_integer((accu_before[-1] + step_int[-1]) & mask, self.phase_fmt)
-
-        # Phase rounding (wrapping from 1.0 to 0.0)
-        sin_phase = cl_fix_resize(phase, self.phase_fmt, self.sin_phase_fmt,
-                                  FixRound.NonSymPos_s, FixSaturate.None_s)
+        # Phase rounding (wrapping from 1.0 to 0.0). Phases wider than 53 bits are first truncated to 53 bits: the
+        # rounding to sin_phase_fmt (at most 23 fractional bits, round half up) only depends on the bits down to
+        # one bit below the result LSB, so dropping lower bits does not change the result.
+        trunc_fmt = FixFormat(0, 0, min(self.phase_fmt.F, 53))
+        if self.phase_fmt.F > 53:
+            phase_int = phase_int >> (self.phase_fmt.F - 53)
+        phase = cl_fix_from_integer(np.asarray(phase_int).astype(np.int64), trunc_fmt)
+        sin_phase = cl_fix_resize(phase, trunc_fmt, self.sin_phase_fmt, FixRound.NonSymPos_s, FixSaturate.None_s)
 
         # Sine / Cosine
         return self._sin.next(sin_phase)
+
+    def _to_int(self, data):
+        """
+        Convert real values (rotations) or the arbitrary-precision integer representation of wide formats to
+        integers with the LSB of phase_fmt, wrapped to one rotation.
+        """
+        data = np.atleast_1d(np.asarray(data))
+        if cl_fix_is_wide(self.phase_fmt):
+            # Wide formats are represented as integers already. cl_fix_from_real() cannot wrap, hence % 1.0.
+            if data.dtype != object:
+                data = cl_fix_from_real(data % 1.0, self.phase_fmt, FixSaturate.Sat_s)
+            ints = cl_fix_resize(data, self.phase_fmt, self.phase_fmt)
+        else:
+            ints = cl_fix_to_integer(cl_fix_resize(data, self.phase_fmt, self.phase_fmt), self.phase_fmt)
+        return np.asarray(ints).astype(self._int_type)
 
     def process(self, phase_step, phase_offset):
         """

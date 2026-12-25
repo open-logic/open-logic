@@ -55,8 +55,9 @@ architecture struct of olo_base_reset_gen is
     signal RstSync      : std_logic;
     signal DsSync       : std_logic_vector(SyncStages_g-1 downto 0) := (others => '1');
 
-    -- Pulse prolongation
-    constant PulseCntMax_c : natural                          := max(RstPulseCycles_g-4, 0);
+    -- Pulse prolongation (for synchronous assertion, RstOut is not asserted during the first cycle RstSync
+    -- is asserted, so one more cycle of prolongation is required)
+    constant PulseCntMax_c : natural                          := max(RstPulseCycles_g-choose(AsyncResetOutput_g, 4, 3), 0);
     signal PulseCnt        : integer range 0 to PulseCntMax_c := 0;
     signal RstPulse        : std_logic                        := '1';
 

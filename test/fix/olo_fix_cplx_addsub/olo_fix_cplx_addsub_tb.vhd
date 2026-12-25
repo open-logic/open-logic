@@ -177,6 +177,7 @@ begin
             wait_until_idle(net, as_sync(CheckerI_c));
             wait_until_idle(net, as_sync(CheckerQ_c));
             wait_until_idle(net, as_sync(CheckerIQ_c));
+            wait_until_idle(net, as_sync(CheckerLast_c));
             wait for 1 us;
 
         end loop;
@@ -365,8 +366,7 @@ begin
     vc_checker_last : entity work.olo_test_fix_checker_vc
         generic map (
             Instance         => CheckerLast_c,
-            Fmt              => (0,1,0),
-            Is_Timing_Master => false
+            Fmt              => (0,1,0)
         )
         port map (
             Clk      => Clk,

@@ -46,6 +46,20 @@ resource utilization.
 
 Read and write logic are fully independent. So reads and writes can happen at the same time.
 
+### Transfers of Size Zero
+
+A transfer size of zero is not supported (_CmdWr_Size_ and _CmdRd_Size_ must be >= 1). If a command with size zero is
+applied anyway, the behavior is defined as follows:
+
+- The command is accepted (handshake completes) but discarded: no AXI transaction is executed and no response
+  (_Wr_Done_/_Wr_Error_ or _Rd_Done_/_Rd_Error_) is generated for it.
+- The affected command interface is locked: _CmdWr_Ready_ (respectively _CmdRd_Ready_) stays low until _Rst_ is
+  asserted. The other command interface is not affected.
+- Commands accepted before are completed normally.
+
+In simulation an error is reported when a command with size zero is accepted. In hardware, a command interface whose
+ready signal is stuck low is the indication for this situation.
+
 ## Generics
 
 | Name                      | Type     | Default | Description                                                  |
@@ -97,7 +111,7 @@ transaction. If some application or tool require these signals, the user should 
 | Name         | In/Out | Length                      | Default | Description                                                  |
 | :----------- | :----- | :-------------------------- | ------- | :----------------------------------------------------------- |
 | CmdWr_Addr   | in     | _AxiAddrWidth_g_            | 0       | Address to start writing at. Unaligned addresses are allowed and data is aligned automatically. |
-| CmdWr_Size   | in     | _UserTransactionSizeBits_g_ | 0       | Number of bytes in the transfer.<br />Transfers may exceed _AxiMaxBeats_g_ and 4k boundaries. Transfers are splitted by the _olo_axi_master_simple_ automatically. |
+| CmdWr_Size   | in     | _UserTransactionSizeBits_g_ | 0       | Number of bytes in the transfer.<br />Must be >= 1, see [Transfers of Size Zero](#transfers-of-size-zero).<br />Transfers may exceed _AxiMaxBeats_g_ and 4k boundaries. Transfers are splitted by the _olo_axi_master_simple_ automatically. |
 | CmdWr_LowLat | in     | 1                           | '0'     | **'1'** \--\> Low latency mode, **'0'** \--\> High latency mode<br />It is recommended to **not** use low-latency transfers if _AxiDataWidth_g > UserDataWidth_g_ because the width conversion limits the bandwidth which would lead to stall-cycles on the AXI bus. |
 | CmdWr_Valid  | in     | 1                           | '0'     | AXI-S handshaking signal for _CmdWr_                         |
 | CmdWr_Ready  | out    | 1                           | -       | AXI-S handshaking signal for _CmdWr_                         |
@@ -115,7 +129,7 @@ transaction. If some application or tool require these signals, the user should 
 | Name         | In/Out | Length                      | Default | Description                                                  |
 | :----------- | :----- | :-------------------------- | ------- | :----------------------------------------------------------- |
 | CmdRd_Addr   | in     | _AxiAddrWidth_g_            | 0       | Address to start reading at. Unaligned addresses are allowed and data is aligned automatically. |
-| CmdRd_Size   | in     | _UserTransactionSizeBits_g_ | 0       | Number of bytes in the transfer<br />Transfers may exceed _AxiMaxBeats_g_ and 4k boundaries. Transfers are splitted by the _olo_axi_master_simple_ automatically. |
+| CmdRd_Size   | in     | _UserTransactionSizeBits_g_ | 0       | Number of bytes in the transfer.<br />Must be >= 1, see [Transfers of Size Zero](#transfers-of-size-zero).<br />Transfers may exceed _AxiMaxBeats_g_ and 4k boundaries. Transfers are splitted by the _olo_axi_master_simple_ automatically. |
 | CmdRd_LowLat | in     | 1                           | '0'     | **'1'** \--\> Low latency mode, **'0'** \--\> High latency mode<br />It is recommended to **not** use low-latency transfers if _AxiDataWidth_g > UserDataWidth_g_ because the width conversion limits the bandwidth which would lead to stall-cycles on the AXI bus. |
 | CmdRd_Valid  | in     | 1                           | '0'     | AXI-S handshaking signal for _CmdRd_                         |
 | CmdRd_Ready  | out    | 1                           | -       | AXI-S handshaking signal for _CmdRd_                         |

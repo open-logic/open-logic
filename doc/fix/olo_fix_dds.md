@@ -148,7 +148,8 @@ _OutFmt_g_ must be `(1, 0, N)` or `(1, 1, N)` with _N_ between 10 and 20, as for
 Without integer bit the wave is scaled to a peak of 1.0 - 1 LSB, with integer bit it is unscaled (peak 1.0).
 The output can never overflow, so no saturation is implemented (for any rounding mode).
 
-The accumulated phase is rounded to `(0, 0, min(M, N+3))` before it is applied to _olo_fix_sin_. This keeps the
-error caused by phase quantization below half an LSB of the output while keeping the multiplier inside
-_olo_fix_sin_ small. The accumulator itself always runs at the full resolution of _PhaseFmt_g_, so the frequency
-resolution is not affected by the rounding.
+The accumulated phase is rounded to `(0, 0, min(M, N+3))` before it is applied to _olo_fix_sin_. This keeps the error
+caused by phase quantization below half an LSB of the output while keeping the multiplier inside _olo_fix_sin_ small.
+Phases with less than three fractional bits (_M_ < 3) are zero padded to three fractional bits because _olo_fix_sin_
+requires at least three fractional bits. Hence any _M_ >= 1 is supported. The accumulator itself always runs at the full
+resolution of _PhaseFmt_g_, so the frequency resolution is not affected by the rounding.

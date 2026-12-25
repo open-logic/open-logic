@@ -57,11 +57,20 @@ class TestOloFixSin(unittest.TestCase):
                        FixFormat(0, 0, 11)]:
             self._check_accuracy(FixFormat(1, 0, 16), in_fmt)
 
-    def test_phase_resolution_too_low(self):
-        # The in-quadrant phase (in_fmt.F-2 bits) must resolve the table index. A 256 point table
-        # has 8 index bits, hence at least 11 fractional bits are required.
-        with self.assertRaises(ValueError):
-            olo_fix_sin(FixFormat(0, 0, 10), FixFormat(1, 0, 16))
+    def test_low_phase_resolution(self):
+        # If the in-quadrant phase (in_fmt.F-2 bits) does not resolve the table index, it is zero
+        # padded at the LSB end. The result must be the same as for a wider input format carrying
+        # the same phase values. Covers the smallest and the largest table.
+        for out_fmt in [FixFormat(1, 0, 10), FixFormat(1, 1, 20)]:
+            wide = olo_fix_sin(FixFormat(0, 0, 24), out_fmt)
+            for frac_bits in [3, 4, 8, 10, 12]:
+                in_fmt = FixFormat(0, 0, frac_bits)
+                self._check_accuracy(out_fmt, in_fmt)
+                phase = self._phase(in_fmt)
+                sin_val, cos_val = olo_fix_sin(in_fmt, out_fmt).process(phase)
+                sin_ref, cos_ref = wide.process(phase)
+                np.testing.assert_array_equal(sin_val, sin_ref, f"sine mismatch for {in_fmt} / {out_fmt}")
+                np.testing.assert_array_equal(cos_val, cos_ref, f"cosine mismatch for {in_fmt} / {out_fmt}")
 
     def test_pythagoras(self):
         dut = olo_fix_sin(FixFormat(0, 0, 22), FixFormat(1, 0, 18))

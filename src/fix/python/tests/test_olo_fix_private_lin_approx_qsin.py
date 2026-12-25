@@ -105,9 +105,23 @@ class TestOloFixLinApproxQsin(unittest.TestCase):
         # Covering half a quadrant
         with self.assertRaises(ValueError):
             olo_fix_private_lin_approx_qsin(FixFormat(0, -3, 20), FixFormat(1, 0, 16))
-        # Not enough bits to resolve the table index (256 points -> 8 index bits)
+        # Less than three fractional bits (no in-quadrant phase bit)
         with self.assertRaises(ValueError):
-            olo_fix_private_lin_approx_qsin(quarter_fmt(8), FixFormat(1, 0, 16))
+            olo_fix_private_lin_approx_qsin(FixFormat(0, -2, 2), FixFormat(1, 0, 16))
+
+    # -----------------------------------------------------------------------------------------------
+    # Zero Padding
+    # -----------------------------------------------------------------------------------------------
+    def test_zero_padding(self):
+        # Inputs not wider than the table index (256 points -> 8 index bits) are zero padded at the
+        # LSB end. The result must be the same as for a wider input format with the same values.
+        out_fmt = FixFormat(1, 0, 16)
+        wide = olo_fix_private_lin_approx_qsin(quarter_fmt(16), out_fmt)
+        for bits in [1, 4, 8, 9]:
+            phase = self._quarter_phase(bits)
+            dut = olo_fix_private_lin_approx_qsin(quarter_fmt(bits), out_fmt)
+            np.testing.assert_array_equal(dut.process(phase), wide.process(phase),
+                                          f"mismatch for {quarter_fmt(bits)}")
 
 if __name__ == "__main__":
     unittest.main()

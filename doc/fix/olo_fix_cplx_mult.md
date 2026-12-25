@@ -47,7 +47,7 @@ For details about the fixed-point number format used in _Open Logic_, refer to t
 | ResultFmt_g      | string  | -          | Format of the result<br />String representation of an _en_cl_fix Format_t_ (e.g. "(0,1,15)") |
 | Round_g          | string  | "Trunc_s"  | Rounding mode<br />String representation of an _en_cl_fix FixRound_t_. |
 | Saturate_g       | string  | "Warn_s"   | Saturation mode<br />String representation of an _en_cl_fix FixSaturate_t_. |
-| MultRegs_g       | natural | 1          | Number of pipeline stages for the multiplication                  |
+| MultRegs_g       | natural | 1          | Number of pipeline stages for the multiplication<br />Must be >= 1 for _IqHandling_g_ = "Parallel" |
 
 ## Interfaces
 

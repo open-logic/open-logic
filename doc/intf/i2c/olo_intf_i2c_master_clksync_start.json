@@ -1,0 +1,32 @@
+{
+  "signal": [
+    {
+      "name": "SCL other master",
+      "wave": "1..0....1......",
+      "node": "...A..........."
+    },
+    {
+      "name": "SCL this master",
+      "wave": "1...0.....1....",
+      "node": "....B.........."
+    },
+    {},
+    {
+      "name": "SCL bus",
+      "wave": "1..0......1...."
+    },
+    {
+      "name": "SDA bus",
+      "wave": "1.0....=.......",
+      "data": [
+        "Bit 7"
+      ]
+    }
+  ],
+  "edge": [
+    "A|->B"
+  ],
+  "config": {
+    "hscale": 1
+  }
+}

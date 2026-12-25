@@ -272,7 +272,7 @@ architecture rtl of olo_private_ram_sdp_nobe is
         variable EndIdx_v       : natural;
         variable FullInitVal_v  : std_logic_vector(InitWidth_g - 1 downto 0) := (others => '0');
     begin
-        if InitFormat_g /= "NONE" then
+        if not compareNoCase(InitFormat_g, "NONE") then
 
             -- Loop through elements
             for i in 0 to InitElements_c - 1 loop

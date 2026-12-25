@@ -43,6 +43,12 @@ class TestOloFixMixR2c(unittest.TestCase):
             self.assertAlmostEqual(float(out_i[i]), self.sig[i] * self.mix_i[i], places=3)
             self.assertAlmostEqual(float(out_q[i]), -self.sig[i] * self.mix_q[i], places=3)
 
+    def test_input_quantization_like_other_models(self):
+        # Inputs are quantized with cl_fix_from_real() (round half-up, saturate) as in all other models
+        dut = olo_fix_mix_r2c(in_fmt=FixFormat(1, 2, 2), mix_fmt=FixFormat(1, 2, 2), out_fmt=FixFormat(1, 10, 10))
+        out_i, out_q = dut.process([0.376, 5.0], [1.0, 1.0], [0.0, 0.0])
+        self.assertListEqual(list(out_i), [0.5, 3.75])  # 0.376 -> 0.5 (rounded), 5.0 -> 3.75 (saturated)
+
     def test_quantization(self):
         self.dut = olo_fix_mix_r2c(
             in_fmt=FixFormat(1, 2, 2),

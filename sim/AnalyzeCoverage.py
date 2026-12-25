@@ -141,6 +141,9 @@ for entity in sorted(entities, key=lambda e: e.name):
     #Do not show TBs
     if entity.name.endswith("_tb"):
         continue
+    # Skip non OLO entities
+    if not entity.name.startswith("olo_"):
+        continue
     # Print coverage
     print(f"{entity.name:40}: {entity.statements:9}% {entity.branches:9}%")
     # Crate badge

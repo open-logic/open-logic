@@ -109,9 +109,11 @@ architecture rtl of olo_fix_fir_dec_ser_chpar is
 
     -- *** Memory Sizing ***
     constant DataMemDepthReq_c : natural := MaxTaps_g + MaxRatio_g;
-    constant DataMemAddrBits_c : natural := log2Ceil(DataMemDepthReq_c);
-    constant DataMemDepth_c    : natural := 2 ** DataMemAddrBits_c;
-    constant CoefMemDepth_c    : natural := 2 ** log2Ceil(MaxTaps_g);
+    -- Ratio counter has at least one bit (Cfg_Ratio is a null vector for MaxRatio_g = 1)
+    constant RatioWidth_c      : positive := work.olo_base_pkg_math.max(log2Ceil(MaxRatio_g), 1);
+    constant DataMemAddrBits_c : natural  := log2Ceil(DataMemDepthReq_c);
+    constant DataMemDepth_c    : natural  := 2 ** DataMemAddrBits_c;
+    constant CoefMemDepth_c    : natural  := 2 ** log2Ceil(MaxTaps_g);
 
     -- *** Types ***
     subtype InData_t   is std_logic_vector(InWidth_c - 1 downto 0);
@@ -135,7 +137,7 @@ architecture rtl of olo_fix_fir_dec_ser_chpar is
         -- Stage 1 state
         TapWrAddr    : std_logic_vector(DataMemAddrBits_c - 1 downto 0);
         Tap0Addr     : std_logic_vector(DataMemAddrBits_c - 1 downto 0);
-        DecCnt       : std_logic_vector(log2Ceil(MaxRatio_g) - 1 downto 0);
+        DecCnt       : std_logic_vector(RatioWidth_c - 1 downto 0);
         TapCnt       : std_logic_vector(log2Ceil(MaxTaps_g) - 1 downto 0);
         -- Stage 2 state
         TapRdAddr_2  : std_logic_vector(DataMemAddrBits_c - 1 downto 0);
@@ -168,13 +170,21 @@ architecture rtl of olo_fix_fir_dec_ser_chpar is
 
     -- *** Runtime Config Signals ***
     signal Cfg_Taps_I  : std_logic_vector(Cfg_Taps'range);
-    signal Cfg_Ratio_I : std_logic_vector(Cfg_Ratio'range);
+    signal Cfg_Ratio_I : std_logic_vector(RatioWidth_c - 1 downto 0);
 
 begin
 
     -- Runtime configurability
-    Cfg_Taps_I  <= Cfg_Taps when RuntimeCfg_g else toUslv(MaxTaps_g - 1, Cfg_Taps_I'length);
-    Cfg_Ratio_I <= Cfg_Ratio when RuntimeCfg_g else toUslv(MaxRatio_g - 1, Cfg_Ratio_I'length);
+    Cfg_Taps_I <= Cfg_Taps when RuntimeCfg_g else toUslv(MaxTaps_g - 1, Cfg_Taps_I'length);
+
+    -- For MaxRatio_g = 1 the ratio is always 1 (Cfg_Ratio is a null vector)
+    g_ratio_rt : if RuntimeCfg_g and MaxRatio_g > 1 generate
+        Cfg_Ratio_I <= Cfg_Ratio;
+    end generate;
+
+    g_ratio_fixed : if not (RuntimeCfg_g and MaxRatio_g > 1) generate
+        Cfg_Ratio_I <= toUslv(MaxRatio_g - 1, RatioWidth_c);
+    end generate;
 
     -----------------------------------------------------------------------------------------------
     -- Assertions

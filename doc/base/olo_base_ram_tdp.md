@@ -59,7 +59,7 @@ The RAM is implemented in pure VHDL but in a way that allows tools to implement 
 | B_Clk    | in     | 1                     | -       | Port B clock                                                 |
 | B_Rst    | in     | 1                     | '0'     | Port B synchronous reset<br>Optional, only resets internal state of _B_RdValid_<br>Does **NOT** reset the content of memory cells! |
 | B_Addr   | in     | _ceil(log2(Depth_g))_ | -       | Port B address                                               |
-| B_Be     | in     | _Width_g*/8_           | All '1' | Port B byte-enables<br>Ignored if _UseByteEnable_g_ = false  |
+| B_Be     | in     | _Width_g_/8           | All '1' | Port B byte-enables<br>Ignored if _UseByteEnable_g_ = false  |
 | B_WrEna  | in     | 1                     | '0'     | Port B write enable. The memory cell at _B_Addr_ is written only if _B_WrEna_='1'. |
 | B_WrData | in     | _Width_g_             | 0       | Port B write data                                            |
 | B_RdEna  | in     | 1                     | '1'     | Port B read indicator. <br> _B_RdValid_ is asserted _RdLatency_g_ cycles after _B_RdEna_ was asserted. <br> **Important:** The RAM is always read, independently of the value of _B_RdEna_. |

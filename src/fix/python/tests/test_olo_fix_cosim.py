@@ -37,6 +37,37 @@ class TestOloFixUtils_FixFormatFromString(unittest.TestCase):
         ]
         
         self.assertEqual(lines, expected)
+
+    def test_wide_format(self):
+        # Formats wider than 53 bits are represented as arbitrary-precision integers by en_cl_fix
+        fmt = FixFormat(1, 40, 30)
+        data = cl_fix_from_real([1.0, -2.0, 0.5], fmt)
+        self.dut.write_cosim_file(data, fmt, "test_output.fix")
+        # Read and verify the file content
+        with open("test_output.fix", "r") as f:
+            lines = f.read().strip().split('\n')
+        # Expected content
+        expected = [
+            "(1,40,30)",
+            "000000000040000000",
+            "7FFFFFFFFF80000000",
+            "000000000020000000"
+        ]
+        self.assertEqual(lines, expected)
+
+    def test_wide_format_real_and_widefix(self):
+        # Real values and WideFix objects are accepted for wide formats as well
+        fmt = FixFormat(1, 40, 30)
+        expected = [
+            "(1,40,30)",
+            "000000000040000000",
+            "7FFFFFFFFF80000000"
+        ]
+        for data in [[1.0, -2.0], WideFix.from_real(np.array([1.0, -2.0]), fmt)]:
+            self.dut.write_cosim_file(data, fmt, "test_output.fix")
+            with open("test_output.fix", "r") as f:
+                lines = f.read().strip().split('\n')
+            self.assertEqual(lines, expected)
         
 if __name__ == '__main__':
     unittest.main()

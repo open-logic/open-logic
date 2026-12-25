@@ -67,6 +67,7 @@ architecture sim of olo_axi_lite_slave_tb is
     -----------------------------------------------------------------------------------------------
     -- Constants
     -----------------------------------------------------------------------------------------------
+    constant ReadTimeoutClks_c : positive := 100;
 
     -----------------------------------------------------------------------------------------------
     -- TB Defnitions
@@ -203,6 +204,25 @@ begin
                 expect_r(net, AxiMaster_c, X"0", resp => AxiResp_SlvErr_c, ignore_data => true);
             end if;
 
+            -- Read data in the last clock cycle before the timeout must be accepted
+            if run("ReadValidAtTimeoutLimit") then
+                Rb_RdData <= (others => '0');
+                expect_single_read(net, AxiMaster_c, X"C0", X"5A");
+                wait until rising_edge(Clk) and Rb_Rd = '1';
+
+                -- Assert Rb_RdValid ReadTimeoutClks_c-1 cycles after Rb_Rd (last cycle within timeout).
+                -- The wait above returns at the end of the Rb_Rd cycle, hence ReadTimeoutClks_c-2 more cycles.
+                for i in 1 to ReadTimeoutClks_c-2 loop
+                    wait until rising_edge(Clk);
+                end loop;
+
+                Rb_RdData  <= toUslv(16#5A#, AxiDataWidth_g);
+                Rb_RdValid <= '1';
+                wait until rising_edge(Clk);
+                Rb_RdValid <= '0';
+                Rb_RdData  <= (others => '0');
+            end if;
+
             -- Write Timing
             if run("WriteTiming") then
                 push_single_write(net, AxiMaster_c, to_unsigned(32, AddrWidth_c), X"D0", b_ready_delay => 100 ns);
@@ -274,6 +294,30 @@ begin
                 check_equal(Rb_Wr, '0', "Rb_Wr not de-asserted");
             end if;
 
+            -- Address Masking for reads (same as for writes)
+            if run("AddressMaskingRead") then
+                Rb_RdData <= (others => '0');
+                expect_single_read(net, AxiMaster_c, X"8F", X"CD");
+                -- Check read on RB side
+                wait until rising_edge(Clk) and Rb_Rd = '1';
+
+                -- Select width
+                case AxiDataWidth_g is
+                    when 8 => check_equal(Rb_Addr, 16#8F#, "Rb_Addr wrong 8");
+                    when 16 => check_equal(Rb_Addr, 16#8E#, "Rb_Addr wrong 16");
+                    when 32 => check_equal(Rb_Addr, 16#8C#, "Rb_Addr wrong 32");
+                    when 64 => check_equal(Rb_Addr, 16#88#, "Rb_Addr wrong 64");
+                    when 128 => check_equal(Rb_Addr, 16#80#, "Rb_Addr wrong 128");
+                    when others => check(false, "Illegal AxiDataWidth_g (must be btween 8 and 128)");
+                end case;
+
+                Rb_RdData  <= toUslv(16#CD#, AxiDataWidth_g);
+                Rb_RdValid <= '1';
+                wait until rising_edge(Clk);
+                Rb_RdValid <= '0';
+                Rb_RdData  <= (others => '0');
+            end if;
+
             -- Wait for idle
             wait_until_idle(net, as_sync(AxiMaster_c));
             wait for 1 us;
@@ -295,7 +339,8 @@ begin
     i_dut : entity olo.olo_axi_lite_slave
         generic map (
             AxiAddrWidth_g      => AxiAddrWidth_g,
-            AxiDataWidth_g      => AxiDataWidth_g
+            AxiDataWidth_g      => AxiDataWidth_g,
+            ReadTimeoutClks_g   => ReadTimeoutClks_c
         )
         port map (
             -- System

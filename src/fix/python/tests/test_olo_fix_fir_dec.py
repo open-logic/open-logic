@@ -24,7 +24,6 @@ COEF_FMT = FixFormat(1, 0, 17)
 # All numerical comparisons allow 1% deviation
 RTOL = 0.01
 
-
 # ---------------------------------------------------------------------------------------------------
 # Tests
 # ---------------------------------------------------------------------------------------------------
@@ -114,6 +113,31 @@ class TestOloFixFirDec(unittest.TestCase):
         #Unwrapped value 0.25, 0.5, 0.75, 1.0,  1.25, 1.5,  1.75, 2.0,  2.25, 2.5,  2.75, 3.0, 3.25, 3.5
         out_exp =       [0.25, 0.5, 0.75, maxv, maxv, maxv, maxv, maxv, maxv, maxv, maxv, maxv, maxv, maxv]
         np.testing.assert_allclose(out, out_exp, atol=2 ** -OUT_FMT.F)
+
+    # -----------------------------------------------------------------------------------------------
+    # Exactness (floating point is not sufficient for wide formats or large intermediate sums)
+    # -----------------------------------------------------------------------------------------------
+    def check_lsb(self, in_fmt, coef_fmt, out_fmt, coef, value, expected):
+        # 8 equal coefficients plus one LSB. The input LSB is sent first, so that it is multiplied with the LSB
+        # coefficient at the 9th output, where the 8 large products are summed up too.
+        coefs = [coef]*8 + [2.0**-coef_fmt.F]
+        inp   = [2.0**-in_fmt.F] + [value]*8
+        dut = olo_fix_fir_dec(in_fmt, out_fmt, coef_fmt, 1, coefs)
+        out = dut.process(inp)
+        self.assertEqual(out[8], expected)
+
+    def test_exact_wide_accu(self):
+        # 1.0 + 1 LSB does not fit into a double. Wide formats are represented as integers.
+        self.check_lsb(FixFormat(1, 1, 27), FixFormat(1, 0, 27), FixFormat(1, 1, 54), 0.125, 1.0, 2**54 + 1)
+
+    def test_exact_very_wide(self):
+        # Input wider than 53 bits, sum of all products does not fit into int64
+        self.check_lsb(FixFormat(1, 1, 56), FixFormat(1, 0, 32), FixFormat(1, 1, 88), 0.125, 1.0, 2**88 + 1)
+
+    def test_exact_large_intermediate_sums(self):
+        # Accumulator is 51 bits wide but the sum before wrapping (32.0 + 1 LSB) needs more than 53 bits.
+        # The 32.0 wraps to zero, only the LSB is left.
+        self.check_lsb(FixFormat(1, 3, 24), FixFormat(1, 1, 25), FixFormat(1, 0, 49), 1.0, 4.0, 2.0**-49)
 
     # -----------------------------------------------------------------------------------------------
     # Parameter assertions

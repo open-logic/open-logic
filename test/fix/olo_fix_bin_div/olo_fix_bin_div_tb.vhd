@@ -119,6 +119,17 @@ begin
                 fix_checker_check_file (net, CheckerQuot_c, OutQuotFile_c);
             end if;
 
+            -- *** In_Valid asserted in the first cycle after reset (data must only be consumed with In_Ready) ***
+            if run("ValidAfterReset") then
+                Rst <= '1';
+                wait for 1 us;
+                wait until rising_edge(Clk);
+                Rst <= '0';
+                fix_stimuli_play_file (net, StimuliNum_c, InNumFile_c);
+                fix_stimuli_play_file (net, StimuliDenom_c, InDenomFile_c);
+                fix_checker_check_file (net, CheckerQuot_c, OutQuotFile_c);
+            end if;
+
             -- *** Wait until done ***
             wait_until_idle(net, as_sync(StimuliNum_c));
             wait_until_idle(net, as_sync(StimuliDenom_c));

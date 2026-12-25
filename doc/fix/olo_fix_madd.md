@@ -75,7 +75,7 @@ The A cascade is not supported together with the pre-adder (_PreAdd_g=true_).
 | BFmt_g         | string  | -          | Input B format<br />String representation of an _en_cl_fix Format_t_ (e.g. "(1,1,15)") |
 | CFmt_g         | string  | "(0,0,0)"  | Input C format<br />String representation of an _en_cl_fix Format_t_ (e.g. "(1,1,15)")<br>Ignored for _PreAdd_g=false_ |
 | AddChainFmt_g  | string  | -          | Format of the result and _MaccIn_ <br />String representation of an _en_cl_fix Format_t_ (e.g. "(0,1,15)") |
-| MultRegs_g     | natural | 1          | Number of pipeline stages for the multiplication                  |
+| MultRegs_g     | positive | 1          | Number of pipeline stages for the multiplication                  |
 | InBIsCoef_g    | boolean | false      | Whether _InB_ is a static coefficient that should be stored in a DSP block register (true) or a dynamic signal (false) |
 | ACascade_g     | boolean | false      | Whether input A is registered twice and output on _ACascOut_ (true) or not (false)<br>Must be false for _PreAdd_g=true_<br>See [A Cascade Enabled](#a-cascade-enabled) |
 

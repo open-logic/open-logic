@@ -6,11 +6,13 @@ from vunit import VUnit, VUnitCLI
 from glob import glob
 import os
 import logging
+import subprocess
 
 # Import open-logic test configurations
 # .. they are in separate files to keep the size of run.py in range
 from test_configs import olo_axi, olo_intf, olo_fix, olo_base, olo_ft
 from codegen import generate as codegen_generate
+import chunked_sim
 
 ########################################################################################################################
 # Code Generators
@@ -75,6 +77,13 @@ cli.parser.add_argument(
     default=False,
     help="Generate compile order list and exit",
 )
+cli.parser.add_argument(
+    "--chunked",
+    type=chunked_sim.chunk_size,
+    default=None,
+    metavar="N",
+    help="Restart the simulator after every N simulations per thread, Modelsim/Questa only (default: no restart)",
+)
 
 args = cli.parse_args()
 
@@ -108,6 +117,12 @@ if os.environ.get('VUNIT_SIMULATOR') == 'rivierapro':
 # Only allow coverage for modelsim or nvc
 if args.coverage and simulator not in ['modelsim', 'nvc']:
     raise Exception("Coverage is only allowed with --modelsim or --nvc.")
+
+# Restart simulator periodically if requested (see chunked_sim.py)
+if args.chunked is not None:
+    if os.environ['VUNIT_SIMULATOR'] != 'modelsim':
+        raise Exception("Chunked simulation is only allowed with --modelsim.")
+    chunked_sim.enable(args.chunked)
 
 # Suppress VUnit "matches testbench name regex but has no runner_cfg" warnings for plain VHDL (non-VUnit)
 # testbenches that are executed through a VUnit wrapper testbench.
@@ -212,6 +227,13 @@ if args.coverage:
     def post_run(results):
         if simulator == 'modelsim':
             results.merge_coverage(file_name=args.coverage_file)
+            # Keep branch and statement coverage only. The "+cover=bs" flags are not sufficient: They only add to the
+            # defaults in modelsim.ini (which may enable more metrics) and VUnit always saves assertion coverage.
+            filtered_file = f"{args.coverage_file}_filtered"
+            subprocess.run(["vsim", "-c", "-viewcov", args.coverage_file,
+                            "-do", f"coverage save -code bs {{{filtered_file}}}; quit -f"],
+                           stdout=subprocess.DEVNULL, check=True)
+            os.replace(filtered_file, args.coverage_file)
         if simulator == 'nvc':
             results.merge_coverage(file_name='coverage_data')
             os.system('nvc --cover-report --per-file --output nvc_coverage coverage_data.ncdb > nvc_coverage.txt 2>&1')

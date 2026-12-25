@@ -16,6 +16,7 @@ library vunit_lib;
 
 library olo;
     use olo.olo_base_pkg_math.all;
+    use olo.olo_base_pkg_string.all;
 
 ---------------------------------------------------------------------------------------------------
 -- Entity
@@ -338,10 +339,15 @@ begin
 
             -- test initialization values
             elsif run("Init-Values") then
-                if InitFormat_g = "HEX" then
+                if compareNoCase(InitFormat_g, "HEX") then
                     check(0, 1, A_Clk, A_RdEna, A_Addr, A_RdData, "Init-Values: 0=0x01");
                     check(1, 5, A_Clk, A_RdEna, A_Addr, A_RdData, "Init-Values: 1=0x05");
                     check(2, 16#17#, A_Clk, A_RdEna, A_Addr, A_RdData, "Init-Values: 2=0x17");
+                else
+                    -- InitString_g must be ignored for InitFormat_g=NONE (any case)
+                    check(0, 0, A_Clk, A_RdEna, A_Addr, A_RdData, "Init-Values: 0=0 (no init)");
+                    check(1, 0, A_Clk, A_RdEna, A_Addr, A_RdData, "Init-Values: 1=0 (no init)");
+                    check(2, 0, A_Clk, A_RdEna, A_Addr, A_RdData, "Init-Values: 2=0 (no init)");
                 end if;
 
             -- write A, Read A

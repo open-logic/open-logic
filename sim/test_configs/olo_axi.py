@@ -46,6 +46,12 @@ def add_configs(olo_tb):
     #Fewer command size bits than the beat counter
     named_config(tb, {'ImplRead_g': True, 'ImplWrite_g': True, 'AxiMaxBeats_g': 256, 'UserTransactionSizeBits_g': 6})
 
+    # Size zero tests (intentionally trigger the simulation error of the DUT, hence do not stop on errors)
+    for ImplRead, ImplWrite in [(True, True), (True, False), (False, True)]:
+        tb.add_config(name=f'SizeZeroTests-ImplRead_g={ImplRead}-ImplWrite_g={ImplWrite}',
+                      generics={'ImplRead_g': ImplRead, 'ImplWrite_g': ImplWrite, 'SizeZeroTests_g': True},
+                      sim_options={'vhdl_assert_stop_level': 'failure'})
+
     ### olo_axi_master_full ###
     axi_master_full_tb = 'olo_axi_master_full_tb'
     tb = olo_tb.test_bench(axi_master_full_tb)
@@ -70,6 +76,11 @@ def add_configs(olo_tb):
             if (not ImplRead) and (not ImplWrite): continue
     #Transactions split at AxiMaxBeats_g with fewer beats than bytes per beat
     named_config(tb, {'ImplRead_g': True, 'ImplWrite_g': True, 'AxiDataWidth_g': 64, 'AxiMaxBeats_g': 7})
+    # Size zero tests (intentionally trigger the simulation error of the DUT, hence do not stop on errors)
+    for ImplRead, ImplWrite in [(True, True), (True, False), (False, True)]:
+        tb.add_config(name=f'SizeZeroTests-ImplRead_g={ImplRead}-ImplWrite_g={ImplWrite}',
+                      generics={'ImplRead_g': ImplRead, 'ImplWrite_g': ImplWrite, 'SizeZeroTests_g': True},
+                      sim_options={'vhdl_assert_stop_level': 'failure'})
 
     ### olo_axi_pl_stage ###
     axi_pl_stage_tb = 'olo_axi_pl_stage_tb'

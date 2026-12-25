@@ -36,6 +36,7 @@ entity olo_intf_spi_master_tb is
         LsbFirst_g                  : boolean              := false;
         SpiCpha_g                   : integer range 0 to 1 := 0;
         SpiCpol_g                   : integer range 0 to 1 := 0;
+        CsHighTimeNs_g              : natural              := 100;
         runner_cfg                  : string
     );
 end entity;
@@ -47,7 +48,7 @@ architecture sim of olo_intf_spi_master_tb is
     -----------------------------------------------------------------------------------------------
     constant SclkFreq_c      : real      := real(BusFrequency_g);
     constant MaxTransWidth_c : positive  := 32;
-    constant CsHighTime_c    : real      := 100.0e-9;
+    constant CsHighTime_c    : real      := real(CsHighTimeNs_g) * 1.0e-9;
     constant SlaveCnt_c      : positive  := 2;
     constant MosiIdleState_c : std_logic := '0';
 

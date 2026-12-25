@@ -24,6 +24,7 @@ library ieee;
 library work;
     use work.olo_base_pkg_math.all;
     use work.olo_base_pkg_logic.all;
+    use work.olo_base_pkg_string.all;
 
 ---------------------------------------------------------------------------------------------------
 -- Entity Declaration
@@ -102,9 +103,15 @@ architecture rtl of olo_intf_spi_slave is
     signal SpiCsn_i  : std_logic;
 
     -- *** Constants ***
-    constant TxIdx_c : integer := choose(LsbFirst_g, 0, TransWidth_g - 1);
+    constant EntityName_c : string  := "olo_intf_spi_slave";
+    constant TxIdx_c      : integer := choose(LsbFirst_g, 0, TransWidth_g - 1);
 
 begin
+
+    -- *** Assertions ***
+    assert TransWidth_g >= 2
+        report errorMessage(EntityName_c, "TransWidth_g must be >= 2")
+        severity failure;
 
     -----------------------------------------------------------------------------------------------
     -- Combinatorial Proccess

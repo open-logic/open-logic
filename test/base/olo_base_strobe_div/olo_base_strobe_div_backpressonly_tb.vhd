@@ -50,6 +50,7 @@ architecture sim of olo_base_strobe_div_backpressonly_tb is
     signal In_Valid  : std_logic := '0';
     signal Out_Valid : std_logic := '0';
     signal Out_Ready : std_logic := '1';
+    signal OutCnt    : natural   := 0;
 
 begin
 
@@ -60,6 +61,7 @@ begin
     test_runner_watchdog(runner, 1 ms);
 
     p_control : process is
+        variable OutCntStart_v : natural;
     begin
         test_runner_setup(runner, runner_cfg);
 
@@ -129,6 +131,25 @@ begin
 
             end if;
 
+            -- Input pulses in consecutive cycles must all be forwarded (Out_Ready = '1')
+            if run("ConsecutivePulses") then
+                OutCntStart_v := OutCnt;
+                Out_Ready     <= '1';
+                In_Valid      <= '1';
+
+                for i in 0 to 9 loop
+                    wait until rising_edge(Clk);
+                end loop;
+
+                In_Valid <= '0';
+
+                for i in 0 to 4 loop
+                    wait until rising_edge(Clk);
+                end loop;
+
+                check_equal(OutCnt - OutCntStart_v, 10, "Wrong number of output strobes");
+            end if;
+
             wait for 1 us;
 
         end loop;
@@ -141,6 +162,16 @@ begin
     -- Clock
     -----------------------------------------------------------------------------------------------
     Clk <= not Clk after 0.5*Clk_Period_c;
+
+    -- Count output strobes
+    p_cnt : process (Clk) is
+    begin
+        if rising_edge(Clk) then
+            if Out_Valid = '1' and Out_Ready = '1' then
+                OutCnt <= OutCnt + 1;
+            end if;
+        end if;
+    end process;
 
     -----------------------------------------------------------------------------------------------
     -- DUT

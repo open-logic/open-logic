@@ -15,7 +15,8 @@
 set mem_cells [get_cells -hierarchical g_async.Mem_v* -quiet]
 
 if {[llength $mem_cells] > 0} {
-  set ram_type [expr {[regexp {LUTRAM} [get_property PRIMITIVE_SUBGROUP $mem_cells]] ? "LUTRAM" : ""}]
+  # LUTRAM in 7-series devices matches "dram" and newer families matches "LUTRAM"
+  set ram_type [expr {[regexp {LUTRAM|dram} [get_property PRIMITIVE_SUBGROUP $mem_cells]] ? "LUTRAM" : ""}]
 
   if {$ram_type eq "LUTRAM"} {
       set launch_clk [get_clocks -of_objects [get_cell -hierarchical g_async.Mem_v*]]

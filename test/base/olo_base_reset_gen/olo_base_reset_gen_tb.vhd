@@ -78,6 +78,7 @@ begin
     test_runner_watchdog(runner, 1 ms);
 
     p_control : process is
+        variable Edges_v : natural;
     begin
         test_runner_setup(runner, runner_cfg);
 
@@ -89,9 +90,10 @@ begin
             wait until rising_edge(Clk);
         end loop;
 
-        -- On synchronous assertion removal takes longer due to the synchronizer
+        -- On synchronous assertion removal takes longer due to the synchronizer (and the additional prolongation
+        -- cycle for RstPulseCycles_g > 3)
         if not AsyncResetOutput_g then
-            wait for 2*Clk_Period_c;
+            wait for choose(RstPulseCycles_g > 3, 3, 2)*Clk_Period_c;
         end if;
 
         -- Check removal
@@ -139,6 +141,27 @@ begin
 
                 wait for 0.1*Clk_Period_c;
                 check_equal(RstOut, '0', "reset removed late");
+            end if;
+
+            -- Pulse Duration for a short reset input pulse (not covering a clock edge)
+            if run("PulseDurationShortInput") then
+                -- Reset Assertion
+                wait for 0.2*Clk_Period_c;
+                RstIn <= RstPolarityStdl_c;
+                wait for 0.2*Clk_Period_c;
+                RstIn <= not RstPolarityStdl_c;
+
+                -- Count clock edges with RstOut asserted
+                wait_for_value_stdl(RstOut, '1', 1 us, "RstOut assertion");
+                Edges_v := 0;
+
+                loop
+                    wait until rising_edge(Clk);
+                    exit when RstOut = '0';
+                    Edges_v := Edges_v + 1;
+                end loop;
+
+                check(Edges_v >= RstPulseCycles_g, "reset pulse too short: " & to_string(Edges_v) & " clock cycles");
             end if;
 
             -- Asynchronous Forwarding

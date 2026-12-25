@@ -122,13 +122,14 @@ package body olo_base_pkg_array is
     end function;
 
     function flattenStlvArray (a : in StlvArray_t) return std_logic_vector is
-        constant ElementSize_c  : natural := a(0)'length;
+        constant ElementSize_c  : natural := a(a'low)'length;
         constant ElementCount_c : natural := a'length;
         variable Flat_v         : std_logic_vector(ElementCount_c * ElementSize_c - 1 downto 0);
     begin
 
+        -- Index relative to a'low (a does not necessarily start at index 0, e.g. for slices)
         for i in 0 to ElementCount_c - 1 loop
-            Flat_v((i + 1) * ElementSize_c - 1 downto i * ElementSize_c) := a(i);
+            Flat_v((i + 1) * ElementSize_c - 1 downto i * ElementSize_c) := a(a'low + i);
         end loop;
 
         return Flat_v;
@@ -136,11 +137,13 @@ package body olo_base_pkg_array is
 
     function unflattenStlvArray (a : in std_logic_vector; elementSize : positive) return StlvArray_t is
         constant ElementCount_c : natural := a'length / elementSize;
+        -- Normalize range (a does not necessarily end at index 0, e.g. for slices)
+        constant ANorm_c        : std_logic_vector(a'length - 1 downto 0) := a;
         variable Unflat_v       : StlvArray_t(0 to ElementCount_c - 1)(elementSize - 1 downto 0);
     begin
 
         for i in 0 to ElementCount_c - 1 loop
-            Unflat_v(i) := a((i + 1) * elementSize - 1 downto i * elementSize);
+            Unflat_v(i) := ANorm_c((i + 1) * elementSize - 1 downto i * elementSize);
         end loop;
 
         return Unflat_v;

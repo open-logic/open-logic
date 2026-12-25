@@ -102,7 +102,7 @@ package olo_fix_pkg is
         fmt      : FixFormat_t) return RealArray_t;
 
     -- Read a complete fixed-point stimuli file (given by its path) and return all samples as a
-    -- comma-separated string of real values (e.g. "0.1, 1.0e2"). The header is checked against fmt.
+    -- comma-separated string of real values (e.g. "1.0e-1,1.0e2"). The header is checked against fmt.
     impure function fixFileReadString (
         filePath : string;
         fmt      : FixFormat_t) return string;
@@ -207,7 +207,11 @@ package body olo_fix_pkg is
         rnd      : FixRound_t    := Trunc_s;
         sat      : FixSaturate_t := None_s) return std_logic_vector is
         -- Local declaratoins
-        constant FullFmt_c : FixFormat_t := (max(aFmt.S, rFmt.S), max(aFmt.I+maxShift, rFmt.I), max(aFmt.F-minShift, rFmt.F+1)); -- Additional bit for rounding
+        -- The full format contains the input format (no bits lost before shifting, also if the shift range does
+        -- not contain zero), all shifted values and an additional bit for rounding
+        constant FullFmt_c : FixFormat_t := (max(aFmt.S, rFmt.S),
+                                             max(max(aFmt.I, aFmt.I+maxShift), rFmt.I),
+                                             max(max(aFmt.F, aFmt.F-minShift), rFmt.F+1));
         variable FullA_v   : std_logic_vector(cl_fix_width(FullFmt_c)-1 downto 0);
         variable FullOut_v : std_logic_vector(FullA_v'range);
     begin
@@ -312,22 +316,9 @@ package body olo_fix_pkg is
         filePath : string;
         fmt      : FixFormat_t) return string is
         constant Values_c : RealArray_t := fixFileReadReal(filePath, fmt);
-        variable Line_v   : line;
     begin
-        -- Empty file -> empty string
-        if Values_c'length = 0 then
-            return "";
-        end if;
-
-        -- Build the comma-separated list of real values
-        for i in Values_c'range loop
-            if i /= Values_c'low then
-                write(Line_v, string'(", "));
-            end if;
-            write(Line_v, real'image(Values_c(i)));
-        end loop;
-
-        return Line_v.all;
+        -- toString() prints 17 digits on all tools (unlike real'image() which is tool dependent)
+        return toString(Values_c);
     end function;
 
 end package body;

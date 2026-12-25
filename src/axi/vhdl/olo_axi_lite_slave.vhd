@@ -172,7 +172,7 @@ begin
             -- Read
             when RdCmd =>
                 -- Forward read command
-                v.Addr  := S_AxiLite_ArAddr;
+                v.Addr  := S_AxiLite_ArAddr(S_AxiLite_ArAddr'high downto UnusedBits_c) & zerosVector(UnusedBits_c);
                 v.Rd    := '1';
                 v.State := RdData;
                 v.ToCnt := ReadTimeoutClks_g-1;
@@ -184,9 +184,8 @@ begin
                     v.RValid := '1';
                     v.RResp  := AxiResp_Okay_c;
                     v.State  := RdResp;
-                end if;
-                -- Timeout handling
-                if v.ToCnt = 0 then
+                -- Timeout handling (only if no read data arrived, data in the last cycle is valid)
+                elsif v.ToCnt = 0 then
                     v.RValid := '1';
                     v.RResp  := AxiResp_SlvErr_c;
                     v.State  := RdResp;

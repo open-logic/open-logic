@@ -65,6 +65,9 @@ def add_configs(olo_tb):
             named_config(tb, {'Width_g': 32, 'UseByteEnable_g' : Be})
         # Check no-init
         named_config(tb, {'InitFormat_g': 'NONE'})
+        # Check InitFormat_g is case insensitive
+        named_config(tb, {'InitFormat_g': 'none'})
+        named_config(tb, {'InitFormat_g': 'hex', 'Width_g': 16})
         # Check non byte-width
         named_config(tb, {'InitFormat_g': 'HEX', 'Width_g': 7})
         # Check init, byte-enables play a role internally
@@ -138,6 +141,10 @@ def add_configs(olo_tb):
     RandomStall = True
     for Delay in [0, 1, 2, 3, 8, 30, 32]:
         named_config(tb, {'Delay_g': Delay, 'Resource_g': Resource, 'RandomStall_g': RandomStall})
+    # Smallest allowed BRAM threshold (3): Delay 2 uses SRL, Delay 3 and above use BRAM
+    for Delay in [2, 3, 8]:
+        named_config(tb, {'Delay_g': Delay, 'Resource_g': Resource, 'RandomStall_g': RandomStall,
+                          'BramThreshold_g': 3})
     # Test BRAM
     Resource = "BRAM"
     for Delay in [3, 30, 32]:
@@ -236,6 +243,8 @@ def add_configs(olo_tb):
         for Polarity in [0, 1]:
             for AsyncOutput in [True, False]:
                 named_config(tb, {'RstPulseCycles_g': Cycles, 'RstInPolarity_g': Polarity, 'AsyncResetOutput_g': AsyncOutput})
+    for Cycles in [4, 50]:
+        named_config(tb, {'RstPulseCycles_g': Cycles, 'AsyncResetOutput_g': False})
 
     ### olo_base_fifo_packet ###
     fifo_packet_tb = 'olo_base_fifo_packet_tb'
@@ -327,6 +336,12 @@ def add_configs(olo_tb):
                         'DataWidth_g'   : DataWidth
                     }
                     named_config(tb, generics)
+
+    ### olo_base_pkg_math ###
+    # Out of range values for fromString() intentionally trigger the simulation error of the package.
+    # Per test options are not possible (run_all_in_same_sim), all checks of the TB are VUnit checks.
+    tb = olo_tb.test_bench('olo_base_pkg_math_tb')
+    tb.set_sim_option('vhdl_assert_stop_level', 'failure')
 
     ### olo_base_pkg_crc ###
     pkg_crc_tb = 'olo_base_pkg_crc_tb'

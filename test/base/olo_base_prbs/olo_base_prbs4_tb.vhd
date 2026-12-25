@@ -79,6 +79,8 @@ architecture sim of olo_base_prbs4_tb is
     signal State_Current : std_logic_vector(3 downto 0)                  := (others => '0');
     signal State_New     : std_logic_vector(3 downto 0)                  := (others => '0');
     signal State_Set     : std_logic                                     := '0';
+    signal Prbs32_Data   : std_logic_vector(0 downto 0);
+    signal Prbs32_State  : std_logic_vector(31 downto 0);
 
 begin
 
@@ -122,6 +124,16 @@ begin
                     StartBit_v := StartBit_v + BitsPerSymbol_g;
                 end loop;
 
+            end if;
+
+            -- 32-bit polynomial with seed MSB set (seed check must not overflow integer range)
+            if run("Prbs32SeedMsbSet") then
+                Rst <= '1';
+                wait until rising_edge(Clk);
+                wait until rising_edge(Clk);
+                check_equal(Prbs32_State, std_logic_vector'(x"FFFFFFFF"), "Prbs32: wrong state in reset");
+                check_equal(Prbs32_Data, std_logic_vector'("1"), "Prbs32: wrong data in reset");
+                Rst <= '0';
             end if;
 
             -- Set State
@@ -186,6 +198,20 @@ begin
             State_Current   => State_Current,
             State_New       => State_New,
             State_Set       => State_Set
+        );
+
+    -- Additional DUT with 32-bit polynomial and seed MSB set (only checked in Prbs32SeedMsbSet)
+    i_dut_prbs32 : entity olo.olo_base_prbs
+        generic map (
+            Polynomial_g    => Polynomial_Prbs32_c,
+            Seed_g          => x"FFFFFFFF",
+            BitsPerSymbol_g => 1
+        )
+        port map (
+            Clk             => Clk,
+            Rst             => Rst,
+            Out_Data        => Prbs32_Data,
+            State_Current   => Prbs32_State
         );
 
     -----------------------------------------------------------------------------------------------

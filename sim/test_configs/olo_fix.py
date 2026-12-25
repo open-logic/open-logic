@@ -413,6 +413,11 @@ def add_configs(olo_tb):
                         pre_config=cosim,
                         short_name=f'{Mode}-NoSaturation')
 
+        # Test saturation with numerator much wider than output (quotient far out of range)
+        named_config(tb, default_generics  | {'NumFmt_g': '(1,8,0)', 'DenomFmt_g': '(1,2,4)', 'OutFmt_g': '(1,1,6)'},
+                        pre_config=cosim,
+                        short_name=f'{Mode}-OverflowWideNum')
+
 
     ### olo_fix_cic_dec_tdm ###
     tb = olo_tb.test_bench('olo_fix_cic_dec_tdm_tb')    
@@ -669,7 +674,9 @@ def add_configs(olo_tb):
                 overrides = {'Mode_g': Mode, 'IqHandling_g': IqHandling, 'Implementation_g': Implementation}
 
                 # Differnet Mult Regs
-                for MultRegs in [1, 3]:
+                # MultRegs_g=0 is only supported for TDM (Parallel uses olo_fix_madd)
+                MultRegsList = [0, 1, 3] if IqHandling == 'TDM' else [1, 3]
+                for MultRegs in MultRegsList:
                     overrides['MultRegs_g'] = MultRegs
                     named_config(tb, default_generics | overrides, pre_config=cosim)
 
@@ -726,6 +733,10 @@ def add_configs(olo_tb):
                         pre_config=cosim)
     # Test gain correction through shift for power2 taps
     named_config(tb, default_generics | {'Taps_g': 4, 'GainCorrType_g': 'EXACT'}, pre_config=cosim)
+    # Signed input, unsigned output: negative averages must saturate in all gain correction paths
+    for GainCorrType in ['EXACT', 'SHIFT', 'NONE']:
+        named_config(tb, default_generics | {'Taps_g': 5, 'OutFmt_g': '(0,4,8)', 'GainCorrType_g': GainCorrType},
+                     pre_config=cosim, short_name=f'UnsignedOut-GainCorrType={GainCorrType}')
     # Multi-channel (TDM)
     for GainCorrType in ['EXACT', 'SHIFT', 'NONE']:
         named_config(tb, default_generics | {'Channels_g': 3, 'GainCorrType_g': GainCorrType}, pre_config=cosim,
@@ -764,7 +775,9 @@ def add_configs(olo_tb):
     cosim = olo_fix_mix_c2r.cosim.cosim
 
     for IqHandling in ['Parallel', 'TDM']:
-        for MultRegs in [1, 3]:
+        # MultRegs_g=0 is only supported for TDM (Parallel uses olo_fix_madd)
+        MultRegsList = [0, 1, 3] if IqHandling == 'TDM' else [1, 3]
+        for MultRegs in MultRegsList:
             named_config(tb, default_generics | {'MultRegs_g': MultRegs, 'IqHandling_g': IqHandling}, pre_config=cosim)
         for Round in ['Trunc_s', 'NonSymNeg_s']:
             for Sat in ['None_s', 'SatWarn_s']:
@@ -807,6 +820,8 @@ def add_configs(olo_tb):
     #Different single-settings
     named_config(tb, default_generics | {'Channels_g': 4, 'Ratio_g': 3, 'Taps_g': 5, 'MultRegs_g': 2, 'RuntimeCfg_g': False}, pre_config=cosim, short_name='ch4-r3-taps5-regs2')
     named_config(tb, default_generics | {'Ratio_g': 2}, pre_config=cosim, short_name='ratio2')
+    named_config(tb, default_generics | {'Ratio_g': 1}, pre_config=cosim, short_name='ratio1')
+    named_config(tb, default_generics | {'Ratio_g': 1, 'RuntimeCfg_g': False}, pre_config=cosim, short_name='ratio1-fixed')
 
     # Different coef-storage
     named_config(tb, default_generics | {'CoefStorageType_g': 'RAM', 'WriteCoefs_g': True, 'CoefRamReadback_g': True}, pre_config=cosim, short_name='RAM-write')
@@ -820,6 +835,8 @@ def add_configs(olo_tb):
     # Overflow
     cosim_overflow = partial(cosim, test_mode='overflow')
     named_config(tb, default_generics | {'OutFmt_g': '(1,-1,15)', 'Round_g': 'Trunc_s', 'Saturate_g': 'None_s', 'Taps_g': 13}, pre_config=cosim_overflow, short_name='Overflow')
+    # Accumulator wider than 53 bits (requires an exact model)
+    named_config(tb, default_generics | {'InFmt_g': '(1,0,26)', 'CoefFmt_g': '(1,0,26)', 'OutFmt_g': '(1,0,40)'}, pre_config=cosim, short_name='WideAccu')
 
     ### olo_fix_fir_dec_ser_chpar ###
     tb = olo_tb.test_bench('olo_fix_fir_dec_ser_chpar_tb')
@@ -849,6 +866,7 @@ def add_configs(olo_tb):
     named_config(tb, default_generics | {'Channels_g': 1, 'Ratio_g': 3, 'Taps_g': 5, 'MultRegs_g': 2, 'RuntimeCfg_g': False}, pre_config=cosim, short_name='ch1-r3-taps5-regs2')
     named_config(tb, default_generics | {'Channels_g': 4}, pre_config=cosim, short_name='ch4')
     named_config(tb, default_generics | {'Ratio_g': 1}, pre_config=cosim, short_name='ratio1')
+    named_config(tb, default_generics | {'Ratio_g': 1, 'RuntimeCfg_g': False}, pre_config=cosim, short_name='ratio1-fixed')
 
     # Different coef-storage
     named_config(tb, default_generics | {'CoefStorageType_g': 'RAM', 'WriteCoefs_g': True, 'CoefRamReadback_g': True}, pre_config=cosim, short_name='RAM-write')
@@ -862,6 +880,8 @@ def add_configs(olo_tb):
     # Overflow
     cosim_overflow = partial(cosim, test_mode='overflow')
     named_config(tb, default_generics | {'OutFmt_g': '(1,-1,15)', 'Round_g': 'Trunc_s', 'Saturate_g': 'None_s', 'Taps_g': 13}, pre_config=cosim_overflow, short_name='Overflow')
+    # Accumulator wider than 53 bits (requires an exact model)
+    named_config(tb, default_generics | {'InFmt_g': '(1,0,26)', 'CoefFmt_g': '(1,0,26)', 'OutFmt_g': '(1,0,40)'}, pre_config=cosim, short_name='WideAccu')
 
     ### olo_fix_fir_dec_semi_chtdm ###
     tb = olo_tb.test_bench('olo_fix_fir_dec_semi_chtdm_tb')
@@ -913,6 +933,8 @@ def add_configs(olo_tb):
     # Overflow
     cosim_overflow = partial(cosim, test_mode='overflow')
     named_config(tb, default_generics | {'OutFmt_g': '(1,-1,15)', 'Round_g': 'Trunc_s', 'Saturate_g': 'None_s', 'Taps_g': 13}, pre_config=cosim_overflow, short_name='Overflow')
+    # Accumulator wider than 53 bits (requires an exact model)
+    named_config(tb, default_generics | {'InFmt_g': '(1,0,26)', 'CoefFmt_g': '(1,0,26)', 'OutFmt_g': '(1,0,40)'}, pre_config=cosim, short_name='WideAccu')
 
     ### olo_fix_fir_dec_par_chtdm ###
     tb = olo_tb.test_bench('olo_fix_fir_dec_par_chtdm_tb')
@@ -961,6 +983,8 @@ def add_configs(olo_tb):
     # Overflow
     cosim_overflow = partial(cosim, test_mode='overflow')
     named_config(tb, default_generics | {'OutFmt_g': '(1,-1,15)', 'Round_g': 'Trunc_s', 'Saturate_g': 'None_s', 'Taps_g': 13}, pre_config=cosim_overflow, short_name='Overflow')
+    # Accumulator wider than 53 bits (requires an exact model)
+    named_config(tb, default_generics | {'InFmt_g': '(1,0,26)', 'CoefFmt_g': '(1,0,26)', 'OutFmt_g': '(1,0,40)'}, pre_config=cosim, short_name='WideAccu')
 
     # Symmetric filters (even and odd number of taps)
     sym_generics = default_generics | {'IsSymmetric_g': True}
@@ -1032,7 +1056,8 @@ def add_configs(olo_tb):
                    ('(1, 0, 15)', '(1, 16, 8)'), ('(1, 7, 8)', '(1, 9, 12)'),
                    ('(0, -2, 18)', '(0, 17, 4)'), ('(0, 12, -4)', '(0, 5, 16)'),
                    ('(1, 1, 1)', '(1, 2, 12)'), ('(0, 0, 33)', '(0, 34, 4)'),
-                   ('(0, -20, 40)', '(0, 41, 0)'), ('(0, 0, 2)', '(0, 3, 4)')]
+                   ('(0, -20, 40)', '(0, 41, 0)'), ('(0, 0, 2)', '(0, 3, 4)'),
+                   ('(1, 30, 30)', '(1, 31, 40)'), ('(1, 127, 128)', '(1, 129, 20)')]
     for InFmt, OutFmt in in_out_fmts:
         named_config(tb, default_generics | {'InFmt_g': InFmt, 'OutFmt_g': OutFmt},
                      pre_config=cosim, short_name=f'InFmt_g={InFmt}')
@@ -1210,6 +1235,12 @@ def add_configs(olo_tb):
             named_config(tb, generics, pre_config=cosim,
                          short_name=f'formats-OutFmt_g=(1,{IntBits},{FracBits})')
 
+    # Inputs not wider than the table index are zero padded (256 points -> 8 index bits). Only the
+    # boundary case is tested here, narrower inputs are covered by the olo_fix_sin configurations.
+    InFmt = '(0, -2, 10)'
+    named_config(tb, default_generics | {'InFmt_g': InFmt}, pre_config=cosim,
+                 short_name=f'padding-InFmt_g={InFmt}')
+
     # Single table read port and different memory styles
     named_config(tb, default_generics | {'UsePortB_g': False}, pre_config=cosim,
                  short_name='port-a-only')
@@ -1246,6 +1277,12 @@ def add_configs(olo_tb):
         named_config(tb, default_generics | {'InFmt_g': InFmt}, pre_config=cosim,
                      short_name=f'InFmt_g={InFmt}')
 
+    # Low phase resolution (zero padded): minimum input width with the smallest table, signed
+    # input with the largest table (padding itself is covered by the olo_fix_lin_approx_qsin tests)
+    for OutFmt, InFmt in [('(1, 0, 10)', '(0, 0, 3)'), ('(1, 1, 20)', '(1, 1, 10)')]:
+        named_config(tb, default_generics | {'OutFmt_g': OutFmt, 'InFmt_g': InFmt}, pre_config=cosim,
+                     short_name=f'padding-OutFmt_g={OutFmt}-InFmt_g={InFmt}')
+
     # Sine only (single table read port)
     named_config(tb, default_generics | {'CosOutput_g': False}, pre_config=cosim,
                  short_name='sin-only')
@@ -1275,7 +1312,12 @@ def add_configs(olo_tb):
     # Formats - phase narrower than OutFmt_g.F + 3 (no rounding) and both output scalings
     for PhaseFmt, OutFmt in [('(0, 0, 16)', '(1, 0, 16)'), 
                              ('(0, 0, 32)', '(1, 1, 10)'),
-                             ('(0, 0, 28)', '(1, 0, 20)')]:
+                             ('(0, 0, 28)', '(1, 0, 20)'),
+                             # Very narrow phases (zero padded internally for olo_fix_sin)
+                             ('(0, 0, 1)', '(1, 0, 16)'),
+                             ('(0, 0, 2)', '(1, 1, 10)'),
+                             # Very wide phases (> float precision)
+                             ('(0, 0, 54)', '(1, 0, 16)'), ('(0, 0, 64)', '(1, 1, 18)')]:
         named_config(tb, default_generics | {'Channels_g': 3, 'PhaseFmt_g': PhaseFmt, 'OutFmt_g': OutFmt},
                      pre_config=cosim, short_name=f'PhaseFmt_g={PhaseFmt}-OutFmt_g={OutFmt}')
 

@@ -132,8 +132,8 @@ architecture rtl of olo_axi_master_simple is
     constant MaxBeatsNoCmd_c : natural := max(AxiMaxBeats_g * AxiMaxOpenTransactions_g, DataFifoDepth_g);
 
     -- *** Type Definitions ***
-    type WriteTfGen_t is (Idle_s, MaxCalc_s, GenTf_s, WriteTf_s);
-    type ReadTfGen_t is (Idle_s, MaxCalc_s, GenTf_s, WriteTf_s);
+    type WriteTfGen_t is (Idle_s, MaxCalc_s, GenTf_s, WriteTf_s, Locked_s);
+    type ReadTfGen_t is (Idle_s, MaxCalc_s, GenTf_s, WriteTf_s, Locked_s);
     type AwFsm_t is (Idle_s, Wait_s);
     type ArFsm_t is (Idle_s, Wait_s);
     type WrFsm_t is (Idle_s, NonLast_s, Last_s);
@@ -266,6 +266,17 @@ begin
                     report errorMessage(EntityName_c, "Unexpected Write Response (WrRespFifo Empty)")
                     severity error;
             end if;
+            -- Transfer size zero
+            if ImplWrite_g and CmdWr_Valid = '1' and r.CmdWr_Ready = '1' then
+                assert unsigned(CmdWr_Size) /= 0
+                    report errorMessage(EntityName_c, "CmdWr_Size = 0 is not supported (must be >= 1), write command interface locked until reset")
+                    severity error;
+            end if;
+            if ImplRead_g and CmdRd_Valid = '1' and r.CmdRd_Ready = '1' then
+                assert unsigned(CmdRd_Size) /= 0
+                    report errorMessage(EntityName_c, "CmdRd_Size = 0 is not supported (must be >= 1), read command interface locked until reset")
+                    severity error;
+            end if;
         end if;
     end process;
 
@@ -299,7 +310,14 @@ begin
                         v.WrBeats         := unsigned(CmdWr_Size);
                         v.WrLowLat        := CmdWr_LowLat;
                         v.WriteTfGenState := MaxCalc_s;
+                        -- Size zero is not supported: discard the command and lock the interface until reset
+                        if unsigned(CmdWr_Size) = 0 then
+                            v.WriteTfGenState := Locked_s;
+                        end if;
                     end if;
+
+                when Locked_s =>
+                    v.CmdWr_Ready := '0';
 
                 when MaxCalc_s =>
                     WrMax4kBeats_v := resize(unsigned('0' & not r.WrAddr(11 downto UnusedAddrBits_c)) + 1, WrMax4kBeats_v'length);
@@ -485,7 +503,14 @@ begin
                         v.RdBeats        := unsigned(CmdRd_Size);
                         v.RdLowLat       := CmdRd_LowLat;
                         v.ReadTfGenState := MaxCalc_s;
+                        -- Size zero is not supported: discard the command and lock the interface until reset
+                        if unsigned(CmdRd_Size) = 0 then
+                            v.ReadTfGenState := Locked_s;
+                        end if;
                     end if;
+
+                when Locked_s =>
+                    v.CmdRd_Ready := '0';
 
                 when MaxCalc_s =>
                     RdMax4kBeats_v := resize(unsigned('0' & not r.RdAddr(11 downto UnusedAddrBits_c)) + 1, RdMax4kBeats_v'length);

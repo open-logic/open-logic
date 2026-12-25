@@ -161,7 +161,8 @@ begin
     test_runner_watchdog(runner, 1 ms);
 
     p_control : process is
-        variable OneHot_v : std_logic_vector(Addresses_g-1 downto 0);
+        variable OneHot_v       : std_logic_vector(Addresses_g-1 downto 0);
+        variable WrongContent_v : std_logic_vector(ContentWidth_g-1 downto 0);
     begin
         test_runner_setup(runner, runner_cfg);
 
@@ -353,6 +354,27 @@ begin
                 readCam(net, Content => 16#14#, Addr => 16#05#, Blocking => true);
                 -- Cleanup
                 pushConfigIn(net, Content => 16#14#, Addr => 16#05#, Clear => true);
+            end if;
+
+            if run("ClearWrongContent") then
+                -- Wrong content only differs in the LSB, hence it shares the addresses of all upper RAM blocks
+                WrongContent_v    := toUslv(16#013#, ContentWidth_g);
+                WrongContent_v(0) := not WrongContent_v(0);
+                -- Configure
+                pushConfigIn(net, Content => 16#013#, Addr => 16#04#, Write => true);
+                pushConfigIn(net, Content => 16#004#, Addr => 16#05#, Write => true, Blocking => true);
+                wait for 3*ClkPeriod_c;
+                -- Clear a content that is not stored in this address, the stored entry must not be affected
+                pushConfigIn(net, Content => fromUslv(WrongContent_v), Addr => 16#04#, Clear => true, Blocking => true);
+                wait for 3*ClkPeriod_c;
+                readCam(net, Content => 16#013#, Addr => 16#04#, Msg => "Stored entry still present");
+                readCam(net, Content => fromUslv(WrongContent_v), Found => false, Msg => "Wrong content not found");
+                readCam(net, Content => 16#004#, Addr => 16#05#, Blocking => true, Msg => "Other entry still present");
+                -- Clear the correct content
+                pushConfigIn(net, Content => 16#013#, Addr => 16#04#, Clear => true, Blocking => true);
+                wait for 3*ClkPeriod_c;
+                readCam(net, Content => 16#013#, Found => false, Msg => "Stored entry cleared");
+                readCam(net, Content => 16#004#, Addr => 16#05#, Blocking => true, Msg => "Other entry still present 2");
             end if;
 
             if run("SameContent-TwoAddresses") then

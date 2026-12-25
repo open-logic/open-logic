@@ -38,7 +38,17 @@ class olo_fix_cosim:
         hex_digits = (format.width + 3) // 4 
         fmt = str(format).replace(" ", "")
 
-        data_int = cl_fix_to_integer(data, format)
+        if cl_fix_is_wide(format):
+            # en_cl_fix represents wide formats as arbitrary-precision integers (object arrays). cl_fix_to_integer()
+            # does not support this representation, hence the integers are used directly. Real values are converted.
+            if isinstance(data, WideFix):
+                data = data.data
+            data = np.array(data)
+            if data.dtype != object:
+                data = cl_fix_from_real(data, format)
+            data_int = np.array(data, dtype=object)
+        else:
+            data_int = cl_fix_to_integer(data, format)
 
         # Convert to unsigned for proper hex writing
         data_int = np.where(data_int < 0, data_int + 2**cl_fix_width(format), data_int)

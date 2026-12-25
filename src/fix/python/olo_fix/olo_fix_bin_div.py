@@ -55,7 +55,11 @@ class olo_fix_bin_div:
         self.denom_abs_fmt = FixFormat(0, denom_fmt.I + denom_fmt.S, denom_fmt.F)
         self.result_int_fmt = FixFormat(1, out_fmt.I+1, out_fmt.F+1)
         self.denom_comp_fmt = FixFormat(0, self.denom_abs_fmt.I+self.first_shift, self.denom_abs_fmt.F - self.first_shift)
-        self.num_comp_fmt = FixFormat(0, max(self.denom_comp_fmt.I, self.num_abs_fmt.I), max(self.denom_comp_fmt.F, self.num_abs_fmt.F))   
+        # One additional integer bit (compared to denom_comp_fmt) is required because the remainder (< denom_comp) is
+        # doubled after every iteration.
+        self.num_comp_fmt = FixFormat(0, max(self.denom_comp_fmt.I+1, self.num_abs_fmt.I), max(self.denom_comp_fmt.F, self.num_abs_fmt.F))
+        # Comparison format: full integer range of num_comp (no wrapping), fractional bits of denom_comp are sufficient
+        self.comp_fmt = FixFormat(0, self.num_comp_fmt.I, self.denom_comp_fmt.F)
         self.iterations = self.out_fmt.I + self.out_fmt.F + 2
 
     # ---------------------------------------------------------------------------------------------------
@@ -100,9 +104,9 @@ class olo_fix_bin_div:
         #Execution
         for i in range(self.iterations): 
             result_int *= 2
-            num_in_denom_fmt = cl_fix_resize(num_comp, self.num_comp_fmt, self.denom_comp_fmt, FixRound.Trunc_s, FixSaturate.None_s)    
-            result_int = np.where(denom_comp <= num_in_denom_fmt, result_int + 1, result_int)
-            num_comp = np.where(denom_comp <= num_in_denom_fmt, cl_fix_sub(num_comp, self.num_comp_fmt, denom_comp, self.denom_comp_fmt, self.num_comp_fmt), num_comp)
+            num_in_comp_fmt = cl_fix_resize(num_comp, self.num_comp_fmt, self.comp_fmt, FixRound.Trunc_s, FixSaturate.None_s)
+            result_int = np.where(denom_comp <= num_in_comp_fmt, result_int + 1, result_int)
+            num_comp = np.where(denom_comp <= num_in_comp_fmt, cl_fix_sub(num_comp, self.num_comp_fmt, denom_comp, self.denom_comp_fmt, self.num_comp_fmt), num_comp)
             num_comp = cl_fix_shift(num_comp, self.num_comp_fmt, 1, self.num_comp_fmt, FixRound.Trunc_s, FixSaturate.Sat_s)
 
         #Output handling

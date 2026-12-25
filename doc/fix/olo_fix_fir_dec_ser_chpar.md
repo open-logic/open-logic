@@ -70,7 +70,7 @@ latency is not fixed and is therefore not documented in detail.
 | OutFmt_g          | string   | -               | Output format<br>String representation of an _en\_cl\_fix FixFormat\_t_ |
 | CoefFmt_g         | string   | -               | Coefficient format<br>String representation of an _en\_cl\_fix FixFormat\_t_ |
 | Channels_g        | positive | -               | Number of parallel channels (1 or more)                      |
-| MaxRatio_g        | positive | -               | Maximum decimation ratio |
+| MaxRatio_g        | positive | -               | Maximum decimation ratio<br>1 implements a non-decimating filter (_Cfg_Ratio_ has zero width then) |
 | MaxTaps_g         | positive | -               | Maximum number of filter taps (must be >= 2)                  |
 | RuntimeCfg_g      | boolean  | false           | _true_ - the active ratio and tap count are taken from the _Cfg_Ratio_ / _Cfg_Taps_ ports.<br> _false_ - they are fixed to _MaxRatio_g_ / _MaxTaps_g_ and the _Cfg\_..._ ports are ignored. |
 | GuardBits_g       | natural  | 1               | Number of integer guard bits in the accumulator above _OutFmt_g_ |
@@ -103,7 +103,7 @@ latency is not fixed and is therefore not documented in detail.
 
 | Name      | In/Out | Length                   | Default         | Description                                          |
 | :-------- | :----- | :----------------------- | :-------------- | :--------------------------------------------------- |
-| Cfg_Ratio | in     | _log2ceil(MaxRatio_g)_   | _MaxRatio_g-1_  | Decimation ratio minus 1 (1 = ratio 2, 7 = ratio 8). |
+| Cfg_Ratio | in     | _log2ceil(MaxRatio_g)_   | _MaxRatio_g-1_  | Decimation ratio minus 1 (0 = ratio 1, 1 = ratio 2, 7 = ratio 8). |
 | Cfg_Taps  | in     | _log2ceil(MaxTaps_g)_    | _MaxTaps_g-1_   | Active tap count minus 1 (1 = 2 taps). A single tap (value 0) is not supported. |
 
 Both ports have safe defaults (maximum ratio and tap count) and are only used when _RuntimeCfg_g =

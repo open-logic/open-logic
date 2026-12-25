@@ -100,7 +100,8 @@ architecture rtl of olo_base_cam is
         Read_0            : std_logic;
         -- Stage 1
         ContentExtended_1 : std_logic_vector(TotalAddrBits_c - 1 downto 0);
-        Addr_1            : std_logic_vector(log2ceil(Addresses_g)-1 downto 0);
+        SetMask_1         : std_logic_vector(Addresses_g-1 downto 0);
+        ClearSel_1        : std_logic_vector(Addresses_g-1 downto 0);
         Write_1           : std_logic;
         Clear_1           : std_logic;
         ClearAll_1        : std_logic;
@@ -141,7 +142,8 @@ begin
     -----------------------------------------------------------------------------------------------
     p_cob : process (all) is
         variable v                        : TwoProcess_r;
-        variable ClearMask_v, SetMask_v   : std_logic_vector(Addresses_g-1 downto 0);
+        variable Addr_v                   : std_logic_vector(log2ceil(Addresses_g)-1 downto 0);
+        variable ClearMask_v              : std_logic_vector(Addresses_g-1 downto 0);
         variable InRdReady_v, InWrReady_v : std_logic;
     begin
         -- *** Hold variables stable ***
@@ -200,7 +202,7 @@ begin
             -- Wait for RAM to respond
             v.ContentExtended_1                            := (others => '0');
             v.ContentExtended_1(ContentWidth_g-1 downto 0) := r.Content_0;
-            v.Addr_1                                       := r.Addr_0;
+            Addr_v                                         := r.Addr_0;
             v.Write_1                                      := r.Write_0;
             v.Clear_1                                      := r.Clear_0;
             v.Read_1                                       := r.Read_0;
@@ -209,12 +211,25 @@ begin
             -- Skip one register state
             v.ContentExtended_1                            := (others => '0');
             v.ContentExtended_1(ContentWidth_g-1 downto 0) := v.Content_0;
-            v.Addr_1                                       := v.Addr_0;
+            Addr_v                                         := v.Addr_0;
             v.Write_1                                      := v.Write_0;
             v.Clear_1                                      := v.Clear_0;
             v.Read_1                                       := v.Read_0;
             v.ClearAll_1                                   := v.ClearAll_0;
         end if;
+
+        -- Decode address to one-hot masks. This is done before the register to keep the address decoding out of the
+        -- timing critical RAM read-modify-write path in the next cycle.
+        v.SetMask_1  := (others => '0');
+        v.ClearSel_1 := (others => v.ClearAll_1);
+
+        -- Loop over all addresses
+        for i in 0 to Addresses_g-1 loop
+            if fromUslv(to01(Addr_v)) = i then
+                v.SetMask_1(i)  := v.Write_1;
+                v.ClearSel_1(i) := v.Clear_1 or v.ClearAll_1;
+            end if;
+        end loop;
 
         -- *** Stage 2 ***
         v.Read_2 := r.Read_1;
@@ -227,25 +242,13 @@ begin
         end loop;
 
         -- Modify CAM content if required
-        ClearMask_v := (others => '1');
-        SetMask_v   := (others => '0');
-        if r.Write_1 = '1' then
-            -- Write new CAM entry
-            SetMask_v(fromUslv(to01(r.Addr_1))) := '1';
-        end if;
-        if r.Clear_1 = '1' then
-            -- Clear single CAM entry
-            ClearMask_v(fromUslv(to01(r.Addr_1))) := '0';
-        end if;
-        if r.ClearAll_1 = '1' then
-            -- Clear all CAM entries - this overrides the single clear mask
-            -- Note: ClearAll is somewhat timing suboptimal and shall only be used if this is tolerable
-            ClearMask_v := not v.Match_2;
-        end if;
+        -- Only clear addresses the content is stored in. Otherwise clearing would remove partial matches of the
+        -- content that is actually stored in this address.
+        ClearMask_v := not (r.ClearSel_1 and v.Match_2);
 
         -- loop over all blocks
         for i in 0 to BlocksParallel_c-1 loop
-            RamWrite_1(i) <= (RamRead_1(i) and ClearMask_v) or SetMask_v;
+            RamWrite_1(i) <= (RamRead_1(i) and ClearMask_v) or r.SetMask_1;
         end loop;
 
         WrMem_1 <= r.Write_1 or r.Clear_1 or r.ClearAll_1 or r.RstClearWr;
