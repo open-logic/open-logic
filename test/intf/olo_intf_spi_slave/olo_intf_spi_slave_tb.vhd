@@ -435,6 +435,37 @@ begin
                 applyTx(Miso16_v(D'Range), 0, msg => "Word 0");
             end if;
 
+            -- *** TX data applied between two transactions ***
+            if run("TxDataBetweenTransactions") then
+
+                -- Do two transactions (with csn_first, no Sclk edge follows the last sampling edge before CSn goes high)
+                for i in 0 to 1 loop
+                    -- Define Data
+                    Mosi16_v := toUslv(16#1234#+i, 16);
+                    Miso16_v := toUslv(16#5678#+i, 16);
+
+                    -- Apply TX Data while CSn is high
+                    applyTx(Miso16_v(D'Range), WaitReady => false, msg => "Word " & to_string(i));
+                    wait for 1 us;
+
+                    -- Start Transaction
+                    spi_master_push_transaction (net, Master_c, TransWidth_g, Mosi16_v(D'Range), Miso16_v(D'Range),
+                        csn_first => true, msg => "Transaction " & to_string(i));
+
+                    -- Expect RX Data
+                    expectRx(Mosi16_v(D'Range));
+
+                    -- Expect Responses
+                    expectResp(Sent => '1');
+                    expectResp(CleanEnd => '1');
+
+                    -- Wait until the transaction is done
+                    wait_until_idle(net, as_sync(Master_c));
+                    wait for 1 us;
+                end loop;
+
+            end if;
+
             -- *** CSn going high in the middle of a transaction ***
             if run("CSnHighDuringTransaction") then
                 -- Failing Transaction
