@@ -266,8 +266,10 @@ begin
         if SpiCsn_i = '1' then
             v.State           := Idle_s;
             v.SpiMisoTristate := '1';
+            -- Do not accept TX data without an ongoing transaction (LatchTx_s may be left before data arrived)
+            v.Tx_Ready := '0';
             -- If Cs high is not expected, transaction was aborted
-            if r.State /= WaitCsHigh_s and r.State /= Idle_s and r.DataLatched = '1' then
+            if r.State /= WaitCsHigh_s and r.State /= Idle_s and v.DataLatched = '1' then
                 v.Resp_Valid   := '1';
                 v.Resp_Aborted := '1';
             -- Otherwise it is a clean-end

@@ -435,6 +435,85 @@ begin
                 applyTx(Miso16_v(D'Range), 0, msg => "Word 0");
             end if;
 
+            -- *** TX data applied between two transactions ***
+            if run("TxDataBetweenTransactions") then
+
+                -- Do two transactions (with csn_first, no Sclk edge follows the last sampling edge before CSn goes high)
+                for i in 0 to 1 loop
+                    -- Define Data
+                    Mosi16_v := toUslv(16#1234#+i, 16);
+                    Miso16_v := toUslv(16#5678#+i, 16);
+
+                    -- Apply TX Data while CSn is high
+                    applyTx(Miso16_v(D'Range), WaitReady => false, msg => "Word " & to_string(i));
+                    wait for 1 us;
+
+                    -- Start Transaction
+                    spi_master_push_transaction (net, Master_c, TransWidth_g, Mosi16_v(D'Range), Miso16_v(D'Range),
+                        csn_first => true, msg => "Transaction " & to_string(i));
+
+                    -- Expect RX Data
+                    expectRx(Mosi16_v(D'Range));
+
+                    -- Expect Responses
+                    expectResp(Sent => '1');
+                    expectResp(CleanEnd => '1');
+
+                    -- Wait until the transaction is done
+                    wait_until_idle(net, as_sync(Master_c));
+                    wait for 1 us;
+                end loop;
+
+            end if;
+
+            -- *** TX data applied while CSn goes high ***
+            if run("TxDataWhileCSnGoesHigh") then
+                -- Only execute when enabled
+                if ConsecutiveTransactions_g then
+                    -- Define Data
+                    Mosi16_v := x"1A1B";
+                    Miso16_v := x"3E3F";
+
+                    -- Apply word for the first transaction
+                    applyTx(Miso16_v(D'Range), msg => "First Word");
+
+                    -- Apply the word after each transaction with a different delay (sweep over CSn going high)
+                    for i in 0 to 9 loop
+                        -- Start Transaction
+                        spi_master_push_transaction (net, Master_c, TransWidth_g, Mosi16_v(D'Range), Miso16_v(D'Range),
+                            csn_first => true, msg => "Delay " & to_string(i));
+
+                        -- Expect RX Data
+                        expectRx(Mosi16_v(D'Range));
+
+                        -- Apply next word
+                        applyTx(Miso16_v(D'Range), i, msg => "Delay " & to_string(i));
+
+                        -- Check response to the transaction
+                        wait until rising_edge(Clk) and Resp_Valid = '1';
+                        check_equal(Resp_Sent, '1', "Resp_Sent not asserted: Delay " & to_string(i));
+
+                        -- Check response to CSn going high
+                        wait until rising_edge(Clk) and Resp_Valid = '1';
+                        if TxCheckOngoing then
+                            -- The next word is not accepted yet, it is sent in the next transaction
+                            check_equal(Resp_CleanEnd, '1', "Resp_CleanEnd not asserted: Delay " & to_string(i));
+                        else
+                            -- The next word was accepted but not sent
+                            check_equal(Resp_Aborted, '1', "Resp_Aborted not asserted: Delay " & to_string(i));
+                            applyTx(Miso16_v(D'Range), msg => "Word after Delay " & to_string(i));
+                        end if;
+                    end loop;
+
+                    -- Send the last word
+                    spi_master_push_transaction (net, Master_c, TransWidth_g, Mosi16_v(D'Range), Miso16_v(D'Range),
+                        csn_first => true, msg => "Last Word");
+                    expectRx(Mosi16_v(D'Range));
+                    expectResp(Sent => '1');
+                    expectResp(CleanEnd => '1');
+                end if;
+            end if;
+
             -- *** CSn going high in the middle of a transaction ***
             if run("CSnHighDuringTransaction") then
                 -- Failing Transaction
